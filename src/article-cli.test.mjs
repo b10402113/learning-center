@@ -808,3 +808,22 @@ test("prepare with --skip-polish warns that humanize is not applied", (t) => {
   assert.equal(report.polishNodeCommand.endsWith("--copy"), true);
   assert.match(run.stderr, /humanize pass is NOT applied/);
 });
+
+test("the removed --skip-humanize flag fails fast and points at --no-humanize", (t) => {
+  const root = fixture(t);
+  const run = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--skip-humanize", "--root", root],
+    { encoding: "utf8" },
+  );
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /--skip-humanize was removed/);
+  assert.match(run.stderr, /--no-humanize/);
+  assert.equal(existsSync(join(root, "learn/test/output/n1/s2/material.json")), false);
+});
+
+test("--skip-humanize fails fast even without a mode", () => {
+  const run = spawnSync(process.execPath, [CLI, "--skip-humanize"], { encoding: "utf8" });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /--skip-humanize was removed/);
+});

@@ -579,6 +579,10 @@ async function main() {
       tone: { type: "string" },
       humanize: { type: "boolean", default: undefined },
       "no-humanize": { type: "boolean", default: undefined },
+      // The old pipeline had a separate Humanize phase and a flag to skip it.
+      // Humanize is now pass 2 of the node polish, so the flag is gone; parse it
+      // only to fail fast with a pointer to the replacement.
+      "skip-humanize": { type: "boolean", default: false },
       root: { type: "string" },
       help: { type: "boolean", default: false },
     },
@@ -586,7 +590,19 @@ async function main() {
   });
 
   const mode = positionals[0];
-  if (!mode || values.help || mode === "help") {
+  if (values.help || mode === "help") {
+    console.log(usage);
+    return;
+  }
+  // The old pipeline had a separate Humanize phase and a flag to skip it.
+  // Humanize is now pass 2 of the node polish, so the flag is gone; fail fast
+  // with a pointer to the replacement rather than silently ignoring it.
+  if (values["skip-humanize"]) {
+    throw new Error(
+      `--skip-humanize was removed when the Humanize phase became pass 2 of the node polish; use --no-humanize to turn pass 2 off\n\n${usage}`,
+    );
+  }
+  if (!mode) {
     console.log(usage);
     return;
   }

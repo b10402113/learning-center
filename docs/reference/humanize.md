@@ -28,6 +28,8 @@ off.
 - `article-cli prepare --no-humanize` writes `humanize: false`.
 - `article-cli prepare --humanize` removes it.
 - Omitting both keeps the current value.
+- The old `--skip-humanize` flag is gone; passing it fails fast with a pointer
+  to `--no-humanize`. There is no separate Humanize phase to skip any more.
 
 Tone and humanize share the same node state rules:
 

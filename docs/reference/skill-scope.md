@@ -19,7 +19,7 @@ Scope selects which nodes the run may touch; node frontmatter and the files on d
 - `status: draft`, or `steps: []` — the Nodes phase must build the plan, even when a draft carries stale step entries.
 - A `confirmed` or `written` node with a plan — the Nodes phase is skipped; the Article phase writes only steps without a body.
 - A step already has a body — the Article phase skips it unless the skill's force flag is set.
-- A step has a plan — it is eligible for Polish and Generate; a step without a plan is an existing article and stays untouched.
+- A step has an `original.md` — the Article phase's node polish rewrites it (two passes); a step without one is not polished. A step with a plan is eligible for Generate.
 - A `<step>.quiz.json` exists — the Quiz phase skips it unless the skill's force flag is set.
 
 A force flag regenerates generated content. It must not rebuild a node's step plan; that belongs to `/nodes` or `/reset-nodes`.
@@ -31,12 +31,11 @@ Partition the resolved nodes into batches of `max-subagents`. Process batches se
 The unit depends on the phase:
 
 - **Nodes** — one subagent per node.
-- **Article** — one `publisher` per step by default; with the skill's per-node flag, one `publisher` per node and a node's steps run inside that subagent in order.
-- **Polish** — no subagent: one polish CLI call per node, in roadmap order; its eligible steps run in parallel inside the CLI.
+- **Article** — one `publisher` per step by default; with the skill's per-node flag, one `publisher` per node and a node's steps run inside that subagent in order. After the publishers return, the node polish and publish are one CLI call each per node; their steps run inside the CLI and do not consume the subagent budget.
 - **Generate** — no subagent: one render CLI call per node, in roadmap order.
 - **Quiz** — one `quiz-agent` per node; a node's steps share that dispatch, and nodes may share a batch.
 
-`max-subagents` caps how many units of a phase are in flight at once: nodes for Nodes, Quiz, and Article's per-node mode; steps for Article's default per-step mode. Polish and Generate are one CLI call per node and do not consume that budget.
+`max-subagents` caps how many units of a phase are in flight at once: nodes for Nodes, Quiz, and Article's per-node mode; steps for Article's default per-step mode. The node polish and Generate are one CLI call per node and do not consume that budget.
 
 ## Report
 

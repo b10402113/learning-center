@@ -885,6 +885,13 @@ updated: 2026-10-22
   assert.equal(report.steps.length, 1);
 });
 
+test("run polish stays quiet on a node without a tone", async () => {
+  const root = fixture();
+  const { fetch } = fetchEcho((text) => text);
+  const report = await runPolish({ root, subject: "demo", node: "alpha", fetchImpl: fetch });
+  assert.equal(report.warn, null);
+});
+
 function humanizerGuideStub(root) {
   write(root, ".opencode/skills/zh-tw-humanizer/SKILL.md", "# stub humanizer guide\n案件力度：輕。\n");
 }

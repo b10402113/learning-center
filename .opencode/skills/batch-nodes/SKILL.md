@@ -71,7 +71,7 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
    **3a. Prepare.** Run one CLI call per node, without `--force` unless the flag was given:
 
    ```bash
-   node src/article-cli.mjs prepare --subject <subject> --node <node> [--force] [--skip-polish] [--tone <slug|alias|none>]
+   node src/article-cli.mjs prepare --subject <subject> --node <node> [--force] [--skip-polish] [--tone <slug|alias|none>] [--no-humanize]
    ```
 
    Add `--skip-polish` when the run was invoked with it; its `polishNodeCommand` then carries `--copy`. Add `--tone <value>` only when the run was invoked with `-tone`. Add `--no-humanize` when the run was invoked with `-no-humanize`. When `--copy` is present, prepare prints a stderr warning that the tone and/or humanize pass are NOT applied — surface it in the report.
