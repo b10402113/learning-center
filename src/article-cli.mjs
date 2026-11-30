@@ -49,9 +49,10 @@ import {
   resolveImageProvider,
   writeWebp,
 } from "./image-provider.mjs";
+import { planToneApply, resolveToneName, setNodeField } from "./tone.mjs";
 
 const usage = `Usage:
-  node src/article-cli.mjs prepare --subject <s> --node <n> [--step <id>] [--force] [--skip-polish] [--root <dir>]
+  node src/article-cli.mjs prepare --subject <s> --node <n> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>] [--root <dir>]
   node src/article-cli.mjs compose --subject <s> --node <n> [--step <id>] [--max-chars <n>] [--root <dir>]
   node src/article-cli.mjs mark    --subject <s> --node <n> [--step <id>] [--root <dir>]
   node src/article-cli.mjs publish --subject <s> --node <n> [--step <id>] [--force] [--root <dir>]
@@ -67,6 +68,12 @@ prepare  writes one material bundle per missing step and lists the publisher job
          then polishes the whole node in one call and writes each polish.md.
          --skip-polish makes polishNodeCommand carry --copy, so each original
          becomes polish.md unchanged and the plan stays as written.
+         --tone <slug|alias> resolves a prompts/tones/<slug>.md voice and writes it
+         to the node as tone: <slug>, so the node polish speaks in that author's
+         voice; --tone none clears it and omitting it keeps the current value. A
+         written node is skipped unless --force; a partly written node whose tone
+         changes regenerates every step so one node never mixes two voices.
+         --skip-polish copies the original untouched, so the tone is NOT applied.
    compose  reads the publisher's curated material.json (sources with type and text)
          and calls the text model once to write output/<node>/<step>/original.md — no
          image markers. The model chooses the H1 from the step's purpose; no title is
@@ -91,8 +98,79 @@ image    legacy engine (deprecated): plans and generates WebP figures for
          --plan-only rebuilds the plan; without it, --force regenerates images.
 Default behaviour skips existing articles and reuses existing images.`;
 
-function prepareArticles({ root, subject, node: nodeId, step = null, force = false, skipPolish = false }) {
+function prepareArticles({
+  root,
+  subject,
+  node: nodeId,
+  step = null,
+  force = false,
+  skipPolish = false,
+  tone = undefined,
+}) {
   const node = readNode(root, subject, nodeId);
+  const desiredTone = tone === undefined ? undefined : !tone || String(tone).trim().toLowerCase() === "none" ? null : resolveToneName(root, tone);
+  const statuses = (node.steps ?? []).map((entry) => {
+    const file = join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`);
+    const written = existsSync(file) && hasArticleBody(readFileSync(file, "utf8"));
+    const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
+    return { entry, written, draft: existsSync(files.original) };
+  });
+  const allStepsWritten = statuses.length > 0 && statuses.every((item) => item.written);
+  const anyStepsWritten = statuses.some((item) => item.written || item.draft);
+  const plan = planToneApply({
+    hasSteps: (node.steps ?? []).length > 0,
+    allStepsWritten,
+    anyStepsWritten,
+    currentTone: node.tone ?? null,
+    desiredTone,
+    force,
+  });
+
+  if (plan.action === "skip") {
+    return {
+      mode: "prepare",
+      subject,
+      node: nodeId,
+      status: "skipped",
+      reason: "written",
+      tone: plan.tone,
+      nodeFile: join(root, "learn", subject, "nodes", `${nodeId}.md`),
+      teachingPlan: teachingPlanPath(root, subject, nodeId),
+      nodeTitle: node.title,
+      nodeGoal: node.goal ?? null,
+      polishNodeCommand: null,
+      steps: [],
+      skipped: statuses.map(({ entry }) => ({
+        id: entry.id,
+        title: entry.title,
+        purpose: entry.purpose,
+        status: "skipped",
+        path: `learn/${subject}/nodes/${nodeId}/${entry.id}.md`,
+        article: join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`),
+      })),
+    };
+  }
+
+  // A tone change on a node that already has prose rebuilds every step so one
+  // node never mixes two voices. A single --step run can never do that, so
+  // refuse it rather than leave a stale voice on the siblings.
+  if (step && plan.action === "regenerate") {
+    throw new Error(
+      `changing the tone of a node that already has prose regenerates every step; run prepare for the whole node, not --step ${step}`,
+    );
+  }
+  const regenerate = plan.action === "regenerate";
+  if (desiredTone !== undefined) setNodeField(root, subject, nodeId, "tone", plan.tone);
+  if (regenerate) {
+    for (const { entry } of statuses) {
+      writeFileSync(join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`), "");
+      const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
+      for (const key of ["original", "polish", "result", "compose", "blocks", "request", "protected", "translated"]) {
+        rmSync(files[key], { force: true });
+      }
+    }
+  }
+
   const entries = selectSteps(node, step);
   const order = node.steps.map((entry) => entry.id);
   const steps = [];
@@ -154,6 +232,9 @@ function prepareArticles({ root, subject, node: nodeId, step = null, force = fal
     mode: "prepare",
     subject,
     node: nodeId,
+    status: regenerate ? "regenerated" : "prepared",
+    reason: plan.reason,
+    tone: plan.tone,
     nodeFile: join(root, "learn", subject, "nodes", `${nodeId}.md`),
     teachingPlan: teachingPlanPath(root, subject, nodeId),
     nodeTitle: node.title,
@@ -478,6 +559,7 @@ async function main() {
       "plan-only": { type: "boolean", default: false },
       "max-parallel": { type: "string" },
       "max-chars": { type: "string" },
+      tone: { type: "string" },
       root: { type: "string" },
       help: { type: "boolean", default: false },
     },
@@ -504,11 +586,18 @@ async function main() {
     force: values.force,
     skipPolish: values["skip-polish"],
     planOnly: values["plan-only"],
+    tone: values.tone,
     root,
   };
 
   if (mode === "prepare") {
-    console.log(JSON.stringify(prepareArticles(target), null, 2));
+    const report = prepareArticles(target);
+    console.log(JSON.stringify(report, null, 2));
+    if (values["skip-polish"] && report.tone) {
+      console.error(
+        `warning: --skip-polish copies each original unchanged, so the "${report.tone}" tone is NOT applied; run polish without --skip-polish to use it`,
+      );
+    }
     return;
   }
   if (mode === "compose") {

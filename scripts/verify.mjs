@@ -19,6 +19,7 @@ import {
   validateInlineLinks,
 } from "../src/blocks.mjs";
 import { maxQuestionsFor, validateQuizPayload } from "../src/quiz.mjs";
+import { readToneRegistry, tonePath, validateToneText } from "../src/tone.mjs";
 import { CITABLE_ROLES, courseCharacterCount, nodeBaseline, parseSourceRole } from "../src/source-layout.mjs";
 import { isProvenanceLine } from "../src/provenance.mjs";
 
@@ -1246,7 +1247,26 @@ function checkBlockCoverage(report, root, subject, scan, blockData, blockIds, st
   }
 }
 
-function checkNode(report, root, subject, scan, digestInfo, node, stepIndex, nodeDigests, layout, blockIds) {
+function checkNodeTone(report, root, file, data, toneRegistry) {
+  if (data.tone === undefined || data.tone === null) return;
+  if (typeof data.tone !== "string" || !data.tone.trim()) {
+    report.fail(file, 1, "node-tone-type", "node tone must be a non-empty string");
+    return;
+  }
+  const slug = data.tone.trim();
+  const target = tonePath(root, slug);
+  if (!existsSync(target)) {
+    const known = toneRegistry.entries.map((entry) => entry.slug).join(", ") || "(none)";
+    report.fail(file, 1, "node-tone-unknown", `tone "${slug}" is not a registry file; available: ${known}`);
+    return;
+  }
+  const shown = rel(root, target);
+  for (const issue of validateToneText(slug, readFileSync(target, "utf8"))) {
+    report.fail(shown, issue.id === "tone-section" ? 0 : 1, issue.id, issue.message);
+  }
+}
+
+function checkNode(report, root, subject, scan, digestInfo, node, stepIndex, nodeDigests, layout, blockIds, toneRegistry) {
   const file = rel(root, node.path);
   const parsed = readMarkdown(node.path);
   if (parsed.error) {
@@ -1254,6 +1274,8 @@ function checkNode(report, root, subject, scan, digestInfo, node, stepIndex, nod
     return;
   }
   const { data, body } = parsed;
+
+  checkNodeTone(report, root, file, data, toneRegistry);
 
   for (const key of NODE_FM) {
     if (data[key] === undefined || data[key] === null || data[key] === "") {
@@ -1804,9 +1826,15 @@ export function runChecks({ root = REPO_ROOT, subject, node = null }) {
   checkRoadmap(report, root, subject, scan, !node);
   checkPrerequisites(report, root, subject, scan, node);
   checkBlocks(report, root, subject, scan, digestInfo, blockData, blockIds, stepEntries, stepsByKey);
+  const toneRegistry = readToneRegistry(root);
+  for (const problem of toneRegistry.problems) {
+    for (const issue of problem.issues) {
+      report.fail(rel(root, problem.file), issue.id === "tone-section" ? 0 : 1, issue.id, issue.message);
+    }
+  }
 
   for (const item of targets) {
-    checkNode(report, root, subject, scan, digestInfo, item, stepIndex, nodeDigests, layout, blockIds);
+    checkNode(report, root, subject, scan, digestInfo, item, stepIndex, nodeDigests, layout, blockIds, toneRegistry);
   }
 
   if (!node) checkDigestCoverage(report, digestInfo, nodeDigests);

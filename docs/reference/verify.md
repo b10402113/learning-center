@@ -4,7 +4,7 @@ Shared contract for `scripts/verify.mjs` — the single CLI that runs every **de
 
 ## Principle
 
-The script checks **format correctness only**. It verifies frontmatter, step/article pairing, heading and list consistency, source locators, digest coverage, code provenance, quiz sidecars, image files, block format and coverage consistency, and link resolution — never prose quality or content semantics. Because it is the sole gate, an agent only fixes what it flags.
+The script checks **format correctness only**. It verifies frontmatter, step/article pairing, heading and list consistency, source locators, digest coverage, code provenance, quiz sidecars, image files, block format and coverage consistency, link resolution, and the tone registry — never prose quality or content semantics. Because it is the sole gate, an agent only fixes what it flags.
 
 Every hard-failure rule has a negative fixture in `scripts/verify.test.mjs`: deliberately breaking the fixture must turn the rule red. Advisory flags are not fixtures.
 
@@ -46,6 +46,12 @@ Exit code: `0` = no failures, `1` = at least one failure, `2` = bad invocation. 
 | `node-digest-status` | every declared digest is `absorbed` (a `pending` or `skipped` digest may not be declared) |
 | `node-digest-undeclared` | every digest covering a step's `sources` is declared on that node |
 | `node-digest-unused` | on a `confirmed`/`written` node, every declared digest is cited by at least one step (draft nodes are exempt) |
+| `node-tone-type` | node `tone` is a non-empty string when present |
+| `node-tone-unknown` | a node `tone` names an existing `prompts/tones/<slug>.md` file |
+| `tone-registry` | every tone file parses and has the required frontmatter and all seven `##` sections |
+| `tone-slug` | a tone file's frontmatter `slug` equals its filename |
+| `tone-frontmatter` | a tone file declares `author`, `slug`, `aliases`, `source`, `updated` |
+| `tone-section` | a tone file has every required `##` section (人稱與距離, 句子節奏, 轉場與段落開頭, 用詞與簽名詞, 比喻與具體化, 幽默與語氣, 禁止模仿) |
 | `prerequisites-type` | `prerequisites` is a list when present |
 | `prerequisite-path` | every entry is `learn/<subject>/nodes/<node-id>.md` |
 | `prerequisite-missing` | every referenced node container exists |

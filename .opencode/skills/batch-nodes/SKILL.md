@@ -2,7 +2,7 @@
 name: batch-nodes
 description: Batch-create a subject's node step plans, write their step articles, humanize them, render their figures, and generate step quizzes, via parallel subagents. Use when the learner wants to build or resume many nodes in one run.
 disable-model-invocation: true
-argument-hint: "/batch-nodes <subject> [tier<N> | node-id ...] [-max-subagents N] [-article-per-node] [-nodes-only] [-skip-article] [-skip-polish] [-skip-humanize] [-skip-images] [-skip-quiz] [-force]"
+argument-hint: "/batch-nodes <subject> [tier<N> | node-id ...] [-max-subagents N] [-article-per-node] [-nodes-only] [-skip-article] [-skip-polish] [-skip-humanize] [-skip-images] [-skip-quiz] [-tone <slug|alias|none>] [-force]"
 ---
 
 Invoke as `/batch-nodes <subject> [scope] [flags]`.
@@ -22,6 +22,7 @@ Run the normal pipeline — `/nodes` → `/article` → humanize → `/generate-
 - `-skip-humanize` — skip Humanize. Article, Generate, and Quiz still run.
 - `-skip-images` — skip Generate: no image plan is rendered and no image-API spend happens. Article still writes the plan and markers; a later `/generate-images` renders them.
 - `-skip-quiz` — skip Quiz.
+- `-tone <slug|alias|none>` — pass the same `--tone` to each node's `prepare` so new (or regenerated) nodes speak in that author's voice. See step 3a for how a node is classified `skipped` / `regenerated` / `failed`.
 - `-force` — regenerate generated content: Article rewrites step articles (and clears their old figures after a successful write), Generate repaints every marker, and Quiz rewrites sidecars. Humanize has no skip record, so every enabled run humanizes its eligible steps again; `-force` does not change that. It does not rebuild a node's step plan; use `/nodes` or `/reset-nodes` for that.
 
 `-no-images` is removed. If someone passes it, stop and report: use `-skip-images` to skip figure rendering, or `-force` to repaint figures that already exist.
@@ -69,12 +70,19 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
    **3a. Prepare.** Run one CLI call per node, without `--force` unless the flag was given:
 
    ```bash
-   node src/article-cli.mjs prepare --subject <subject> --node <node> [--force] [--skip-polish]
+   node src/article-cli.mjs prepare --subject <subject> --node <node> [--force] [--skip-polish] [--tone <slug|alias|none>]
    ```
 
-   Add `--skip-polish` when the run was invoked with it; its `polishNodeCommand` then carries `--copy`.
+   Add `--skip-polish` when the run was invoked with it; its `polishNodeCommand` then carries `--copy`. Add `--tone <value>` only when the run was invoked with `-tone`; when it carries `--copy` too, prepare prints a stderr warning that the tone is NOT applied — surface it in the report.
 
-   Read the JSON. `steps[]` is the work: each entry carries `id`, `purpose`, `material`, `original`, `polish`, `plan`, `composeCommand`, and `markCommand`. There is no `title`; the compose model chooses the H1. The top level also carries `polishNodeCommand`. `skipped[]` means the step already has a body; keep it out of the publisher batch. A prepare failure drops that node from the rest of Article, Humanize, Generate, and Quiz; record its error and continue with the next node.
+   Read the JSON. The top level `status` classifies the node and decides its queue membership:
+
+   - `skipped` (a written node, no `-force`) — no publishers, no polish, no publish; it still passes the Article verify gate and stays eligible for Generate and Quiz. Record it as `skipped` and do not drop it from later phases for having no work here.
+   - `prepared` — new or only partly written; only the missing steps appear in `steps[]`.
+   - `regenerated` — `-force`, or a partly written node whose `-tone` changed (prepare already emptied every step so one node never mixes voices); every step is in `steps[]`.
+   - A non-zero exit (unknown tone, alias collision, missing tone section, bad source range) is a `failed` node; record the error, drop it from the rest of Article, Humanize, Generate, and Quiz, and continue with the next node.
+
+   `steps[]` is the work: each entry carries `id`, `purpose`, `material`, `original`, `polish`, `plan`, `composeCommand`, and `markCommand`. There is no `title`; the compose model chooses the H1. The top level also carries `polishNodeCommand` and `tone` (the applied slug, or `null`). `skipped[]` means the step already has a body; keep it out of the publisher batch.
 
    **3b. Dispatch publishers.** Batch the prepared nodes in roadmap order by `max-subagents` and run the batches sequentially. By default one dispatch is one step: one `task` call per ready step in a single message, `subagent_type: publisher`, the [Publisher-prompt](#publisher-prompt) filled in for that step. With `-article-per-node` one dispatch is one node: one `task` call per node carrying that node's ready steps in order. Give a dispatch only the steps it owns — never another node's article, plan, or source material. Inside a dispatch each step curates its material, runs `composeCommand` to write the original, reads it to write the plan, and runs `markCommand` to insert the markers. It never polishes. Wait for every call and record `completed` or `failed`.
 
@@ -174,7 +182,7 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
 7. **Report.** Summarise per phase:
 
    - **Nodes** — planned / skipped / failed, with step counts and errors.
-   - **Article** — published steps, skipped steps, markers written, node-polish outcome per node (polished / copied / rescued / fallback), failed nodes, verify results.
+   - **Article** — per node its prepare classification (`skipped` / `prepared` / `regenerated` / failed with error) and applied `tone`, then published steps, skipped steps, markers written, node-polish outcome per node (polished / copied / rescued / fallback), failed nodes, verify results. When `-skip-polish` and `-tone` were both given, state explicitly that the tone was not applied.
    - **Humanize** — humanized / skipped-no-article / skipped-no-plan / skipped-not-published / failed, each with a one-line summary, article and plan status, plus verify results.
    - **Generate** — rendered / already-rendered / no-plan / no-article / no-markers / failed / `skipped-after-retries`, image counts, reused counts, attempts used, verify results.
    - **Quiz** — written sidecars, skipped steps with reasons, failed steps with validation errors, verify results, and the `course-app` data result. State explicitly that Generate failures did not block this phase.

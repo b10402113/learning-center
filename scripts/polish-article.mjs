@@ -106,6 +106,7 @@ async function main() {
           });
 
   console.log(JSON.stringify(report, null, 2));
+  if (report.warn) console.error(`warning: ${report.warn}`);
   const failed = mode === "draft" ? report.status === "failed" : (report.failed ?? []).length > 0;
   if (failed) process.exitCode = 1;
 }

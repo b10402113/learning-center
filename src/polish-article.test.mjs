@@ -507,8 +507,38 @@ const a = 1;
 請參考 [文件](https://example.com)。
 `;
 
-function nodeFixture({ publishedPolish = false } = {}) {
+function toneSections() {
+  return [
+    "人稱與距離",
+    "句子節奏",
+    "轉場與段落開頭",
+    "用詞與簽名詞",
+    "比喻與具體化",
+    "幽默與語氣",
+    "禁止模仿",
+  ]
+    .map((name) => `## ${name}\n\n規則。\n`)
+    .join("\n");
+}
+
+function nodeFixture({ publishedPolish = false, tone = null } = {}) {
   const root = mkdtempSync(join(tmpdir(), "polish-node-"));
+  if (tone) {
+    write(
+      root,
+      `prompts/tones/${tone}.md`,
+      `---
+author: Test
+slug: ${tone}
+aliases:
+  - Test Alias
+source: test
+updated: 2026-11-30
+---
+
+${toneSections()}`,
+    );
+  }
   write(
     root,
     "learn/demo/nodes/gamma.md",
@@ -519,7 +549,7 @@ subject: demo
 tier: 1
 order: 3
 status: confirmed
-goal: "用一個 node 測試整包潤飾。"
+${tone ? `tone: ${tone}\n` : ""}goal: "用一個 node 測試整包潤飾。"
 prerequisites: []
 steps:
   - id: a
@@ -781,4 +811,76 @@ test("node polish leaves a step without an original in skipped", async () => {
     report.skipped.filter((step) => step.status === "skipped-no-original").map((s) => s.id),
     ["c"],
   );
+});
+
+test("node polish injects the node's tone rule into pass 1", async () => {
+  const root = nodeFixture({ tone: "gary-chen" });
+  const { fetch, calls } = nodeFetch({ transformArticle: (text) => text.replace("奇怪的", "不順的") });
+
+  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+
+  assert.equal(report.tone, "gary-chen");
+  assert.match(calls[0].user, /<<<TONE>>>[\s\S]*<<<END-TONE>>>/);
+  assert.match(calls[0].user, /人稱與距離/);
+  assert.ok(report.steps.every((step) => step.status === "polished"));
+});
+
+test("node polish leaves out the tone block for a node without a tone", async () => {
+  const root = nodeFixture();
+  const { fetch, calls } = nodeFetch({ transformArticle: (text) => text.replace("奇怪的", "不順的") });
+
+  await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+
+  assert.doesNotMatch(calls[0].user, /<<<TONE>>>/);
+});
+
+test("node polish --copy on a toned node warns that the tone is not applied", async () => {
+  const root = nodeFixture({ tone: "gary-chen" });
+  const { fetch, calls } = nodeFetch({
+    transformArticle: () => {
+      throw new Error("copy mode must not call the text model");
+    },
+  });
+
+  const report = await runPolishNode({ root, subject: "demo", node: "gamma", copy: true, fetchImpl: fetch });
+
+  assert.equal(calls.length, 0);
+  assert.match(report.warning, /tone.*NOT applied/i);
+  assert.ok(report.steps.every((step) => step.status === "copied" && step.toneSkipped === true));
+});
+
+test("run polish warns on a toned node and still completes", async () => {
+  const root = mkdtempSync(join(tmpdir(), "polish-run-tone-"));
+  write(
+    root,
+    "learn/demo/nodes/delta.md",
+    `---
+id: delta
+title: "Delta"
+subject: demo
+tier: 1
+order: 1
+status: written
+tone: gary-chen
+goal: "Test."
+prerequisites: []
+steps:
+  - id: one
+    title: "First step"
+    purpose: "Explain."
+    sources:
+      - "[[sources/demo/a.txt#L1-L2]]"
+created: 2026-10-22
+updated: 2026-10-22
+---
+
+# Delta
+`,
+  );
+  write(root, "learn/demo/nodes/delta/one.md", ARTICLE);
+  write(root, "learn/demo/nodes/delta/one.plan.json", "[]\n");
+  const { fetch } = fetchEcho((text) => text);
+  const report = await runPolish({ root, subject: "demo", node: "delta", maxParallel: 1, fetchImpl: fetch });
+  assert.match(report.warn, /neutral polish|drops the author's voice/);
+  assert.equal(report.steps.length, 1);
 });

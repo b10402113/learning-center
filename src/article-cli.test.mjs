@@ -58,7 +58,46 @@ A short lesson.
 `);
   write(root, "learn/test/nodes/n1/s1.md", "# Step One\n\nExisting body.\n");
   write(root, "learn/test/nodes/n1/s2.md", "# Step Two\n");
+  const sections = [
+    "人稱與距離",
+    "句子節奏",
+    "轉場與段落開頭",
+    "用詞與簽名詞",
+    "比喻與具體化",
+    "幽默與語氣",
+    "禁止模仿",
+  ]
+    .map((name) => `## ${name}\n\n規則。\n`)
+    .join("\n");
+  write(
+    root,
+    "prompts/tones/gary-chen.md",
+    `---
+author: Gary Chen
+slug: gary-chen
+aliases:
+  - Gary
+source: test
+updated: 2026-11-30
+---
+
+${sections}`,
+  );
   return root;
+}
+
+function prepareReport(root, extra = []) {
+  return JSON.parse(
+    execFileSync(
+      process.execPath,
+      [CLI, "prepare", "--subject", "test", "--node", "n1", "--root", root, ...extra],
+      { encoding: "utf8" },
+    ),
+  );
+}
+
+function nodeFrontmatter(root) {
+  return readFileSync(join(root, "learn/test/nodes/n1.md"), "utf8");
 }
 
 test("prepare asks publishers for markers only and reports skipped steps without image state", (t) => {
@@ -537,4 +576,184 @@ test("compose rejects material over the char cap before calling the model", (t) 
   const report = JSON.parse(run.stdout);
   assert.equal(report.steps[0].status, "failed");
   assert.match(report.steps[0].error, /over the 40 limit/);
+});
+
+test("prepare --tone resolves an alias and writes it onto a fresh node", (t) => {
+  const root = fixture(t);
+  write(root, "learn/test/nodes/n1/s1.md", "# Step One\n");
+  const report = prepareReport(root, ["--tone", "Gary"]);
+  assert.equal(report.tone, "gary-chen");
+  assert.equal(report.status, "prepared");
+  assert.match(nodeFrontmatter(root), /^tone: gary-chen$/m);
+  assert.deepEqual(report.steps.map((step) => step.id), ["s1", "s2"]);
+});
+
+test("prepare --tone none clears an existing tone and regenerates a partly written node", (t) => {
+  const root = fixture(t);
+  prepareReport(root, ["--tone", "gary-chen"]);
+  write(root, "learn/test/output/n1/s2/original.md", "# Step Two\n\nDraft.\n");
+  const report = prepareReport(root, ["--tone", "none"]);
+  assert.equal(report.tone, null);
+  assert.equal(report.status, "regenerated");
+  assert.doesNotMatch(nodeFrontmatter(root), /^tone:/m);
+});
+
+test("prepare keeps the existing tone when --tone is omitted", (t) => {
+  const root = fixture(t);
+  prepareReport(root, ["--tone", "gary-chen"]);
+  const report = prepareReport(root);
+  assert.equal(report.tone, "gary-chen");
+  assert.match(nodeFrontmatter(root), /^tone: gary-chen$/m);
+});
+
+test("prepare fails on an unknown tone before writing any original", (t) => {
+  const root = fixture(t);
+  const run = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--tone", "ghost", "--root", root],
+    { encoding: "utf8" },
+  );
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /unknown tone/);
+  assert.equal(existsSync(join(root, "learn/test/output/n1/s2/material.json")), false);
+});
+
+test("prepare skips a written node but --force regenerates it", (t) => {
+  const root = fixture(t);
+  write(root, "learn/test/nodes/n1/s1.md", "# Step One\n\nBody one.\n");
+  write(root, "learn/test/nodes/n1/s2.md", "# Step Two\n\nBody two.\n");
+
+  const skipped = prepareReport(root, ["--tone", "gary-chen"]);
+  assert.equal(skipped.status, "skipped");
+  assert.equal(skipped.steps.length, 0);
+  assert.doesNotMatch(nodeFrontmatter(root), /^tone:/m);
+
+  const forced = prepareReport(root, ["--tone", "gary-chen", "--force"]);
+  assert.equal(forced.status, "regenerated");
+  assert.match(nodeFrontmatter(root), /^tone: gary-chen$/m);
+});
+
+test("a tone change on a partly written node regenerates every step", (t) => {
+  const root = fixture(t);
+  write(root, "learn/test/output/n1/s1/original.md", "# Step One\n\nOld draft.\n");
+  const report = prepareReport(root, ["--tone", "gary-chen"]);
+  assert.equal(report.status, "regenerated");
+  assert.equal(existsSync(join(root, "learn/test/output/n1/s1/original.md")), false);
+  assert.deepEqual(report.steps.map((step) => step.id), ["s1", "s2"]);
+});
+
+test("prepare with --skip-polish warns that the tone is not applied", (t) => {
+  const root = fixture(t);
+  const run = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--tone", "gary-chen", "--skip-polish", "--root", root],
+    { encoding: "utf8" },
+  );
+  const report = JSON.parse(run.stdout);
+  assert.equal(report.polishNodeCommand.endsWith("--copy"), true);
+  assert.match(run.stderr, /tone is NOT applied/);
+});
+
+test("prepare fails when the tone file is missing a required section", (t) => {
+  const root = fixture(t);
+  write(
+    root,
+    "prompts/tones/gary-chen.md",
+    `---
+author: Gary Chen
+slug: gary-chen
+aliases:
+  - Gary
+source: test
+updated: 2026-11-30
+---
+
+## 人稱與距離
+
+規則。
+`,
+  );
+  const run = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--tone", "gary-chen", "--root", root],
+    { encoding: "utf8" },
+  );
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /invalid|missing ## section/);
+  assert.equal(existsSync(join(root, "learn/test/output/n1/s2/material.json")), false);
+});
+
+test("prepare fails on an alias collision", (t) => {
+  const root = fixture(t);
+  const sections = ["人稱與距離","句子節奏","轉場與段落開頭","用詞與簽名詞","比喻與具體化","幽默與語氣","禁止模仿"]
+    .map((name) => `## ${name}\n\n規則。\n`)
+    .join("\n");
+  write(
+    root,
+    "prompts/tones/second.md",
+    `---
+author: Second
+slug: second
+aliases:
+  - Gary
+source: test
+updated: 2026-11-30
+---
+
+${sections}`,
+  );
+  const run = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--tone", "Gary", "--root", root],
+    { encoding: "utf8" },
+  );
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /ambiguous/);
+});
+
+test("prepare refuses a tone change on a partly written node when --step is given", (t) => {
+  const root = fixture(t);
+  prepareReport(root, ["--tone", "gary-chen"]);
+  write(root, "learn/test/output/n1/s2/original.md", "# Step Two\n\nDraft.\n");
+  const run = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--step", "s2", "--tone", "none", "--root", root],
+    { encoding: "utf8" },
+  );
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /regenerates every step/);
+});
+
+test("batch classification: a written node skips, a fresh node prepares, a bad tone fails", (t) => {
+  const root = fixture(t);
+  // Written node: every step has a body.
+  write(root, "learn/test/nodes/n1/s1.md", "# Step One\n\nBody one.\n");
+  write(root, "learn/test/nodes/n1/s2.md", "# Step Two\n\nBody two.\n");
+  const written = prepareReport(root, ["--tone", "gary-chen"]);
+
+  // Fresh node with the same tone applied.
+  const freshRoot = fixture(t);
+  write(freshRoot, "learn/test/nodes/n1/s1.md", "# Step One\n");
+  const fresh = prepareReport(freshRoot, ["--tone", "gary-chen"]);
+
+  // Bad tone fails instead of preparing.
+  const badRoot = fixture(t);
+  const bad = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--tone", "ghost", "--root", badRoot],
+    { encoding: "utf8" },
+  );
+
+  assert.equal(written.status, "skipped");
+  assert.equal(fresh.status, "prepared");
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /unknown tone/);
+});
+
+test("a plain no-tone --force re-composes without blanking existing article bodies", (t) => {
+  const root = fixture(t);
+  write(root, "learn/test/nodes/n1/s1.md", "# Step One\n\nKeep me.\n");
+  const report = prepareReport(root, ["--force"]);
+  assert.equal(report.status, "prepared");
+  assert.match(readFileSync(join(root, "learn/test/nodes/n1/s1.md"), "utf8"), /Keep me\./);
 });

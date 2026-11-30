@@ -2,10 +2,10 @@
 name: article
 description: 產生一個 node 的 step 文章：prepare 素材包、逐篇派 publisher 策展 material 並寫配圖清單、CLI compose 呼叫文字模型產 original.md、CLI mark 依 plan 插 <!--image:N--> marker、CLI 一次潤飾整個 node（連貫、去重、統一術語）、publish 回寫。當使用者要產生、重寫或補齊某個 node 的文章時使用。
 disable-model-invocation: true
-argument-hint: "<subject>/<node> [--step <id>] [--force] [--skip-polish]"
+argument-hint: "<subject>/<node> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>]"
 ---
 
-Invoke as `/article <subject>/<node> [--step <id>] [--force] [--skip-polish]`.
+Invoke as `/article <subject>/<node> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>]`.
 
 這是一個 thin shell：文章散文由 CLI 呼叫文字模型產生。`publisher` 一篇一篇策展 material（挑選、裁切來源文字與程式碼），標題由 `article-cli compose` 的模型依 `purpose` 決定，publisher 不傳也不選標題；`article-cli compose` 讀策展後的 material 寫出 `original.md`，publisher 讀 `original.md` 寫配圖清單，`article-cli mark` 依 plan 把 `<!--image:N-->` marker 插進文章。所有 step 的原稿都寫好後，`polish-article.mjs node` 把整個 node 一次送進文字模型：一次潤飾全部文章、讓它們互相連貫、刪掉重複內容、統一術語，順便潤飾每篇的配圖清單，再把 H1 寫回 node。`src/article-cli.mjs` 只負責寫文章、插 marker、回寫與 verify。這條流程會呼叫文字模型（compose 與 node polish），但不呼叫圖片模型，也不建立 `<step>-assets/`。
 
@@ -14,11 +14,13 @@ Invoke as `/article <subject>/<node> [--step <id>] [--force] [--skip-polish]`.
 2. **prepare**
 
    ```bash
-   node src/article-cli.mjs prepare --subject <subject> --node <node> [--step <id>] [--force]
+   node src/article-cli.mjs prepare --subject <subject> --node <node> [--step <id>] [--force] [--tone <slug|alias|none>]
    ```
 
    輸出 JSON 的 `steps[]` 每筆有 `id`、`purpose`、`material`、`original`、`polish`、`plan`、`composeCommand`、`markCommand`；沒有 `title`，標題由 `composeCommand` 的模型決定。`composeCommand` 呼叫模型寫 `original.md`，`markCommand` 依 plan 插 marker。最外層還有 node 級的 `polishNodeCommand`（`node scripts/polish-article.mjs node --subject <s> --node <n>`；帶 `--skip-polish` 時字串結尾是 ` --copy`）。`skipped[]` 是已有內容的 step，含 `id`、`title`、`purpose`、`status`、`path`、`article`。
    `--force` 連已有內容的 step 也重做：清掉舊的 `original.md`、`polish.md`、`result.json`、`blocks.json`、`request.json`，讓舊 run 不能 publish；plan 保留，由 publisher 重寫。
+
+   **指定作者聲音（`--tone`）**：`--tone <slug|alias>` 解析 `prompts/tones/<slug>.md`（slug 或 alias 皆可），把 slug 寫進 node 的 `tone:`；該次 node polish 的 pass 1 會注入這份聲音規則。`--tone none` 清除；省略則保留 node 現值。未知作者或 alias 撞名在 prepare 就報錯並列出可用名稱，不會產生原稿。狀態規則：已寫完的 node 直接 `status: skipped` 不報錯（要重生加 `--force`）；半寫完且 tone 相同只補缺內容的 step；半寫完且 tone 不同整個 node `status: regenerated`，清空所有 step 原稿與中間檔，避免同一 node 兩種聲音。回報最外層 `status` 為 `skipped` / `prepared` / `regenerated`，`tone` 為套用後的 slug 或 `null`。`--skip-polish` 會 copy 原稿、不套 tone，prepare 會在 stderr 明確警告 tone 未套用。
 
    完成標準：`steps.length + skipped.length` 等於節點 step 數。publisher 會執行 `composeCommand`，主 agent 會執行 `polishNodeCommand`，所以 repo root 的 `.env` 需要 `TEXT_API_KEY`（或 `OPENAI_API_KEY`）。
 

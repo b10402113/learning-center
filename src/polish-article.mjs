@@ -12,6 +12,7 @@ import {
 import { polishArticle } from "./polish.mjs";
 import { resolveTextModel } from "./llm.mjs";
 import { setStepTitle } from "../scripts/set-step-title.mjs";
+import { loadToneRule } from "./tone.mjs";
 
 const MARKER = /^[ \t]*<!--\s*image:(\d+)\s*-->[ \t]*$/gm;
 const IMAGE_LINE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
@@ -721,9 +722,10 @@ function nodeManifest(node, editable, contexts) {
  * Compose the user message for one batch: the node manifest, then one PLAN and
  * one STEP block per editable step, in teaching order.
  */
-export function buildNodePayload({ node, editableEntries, plans, protectedTexts, contexts = {} }) {
+export function buildNodePayload({ node, editableEntries, plans, protectedTexts, contexts = {}, tone = null }) {
   const editable = editableEntries.map((entry) => entry.id);
   const blocks = [`<<<NODE>>>`, JSON.stringify(nodeManifest(node, editable, contexts), null, 2), `<<<END-NODE>>>`];
+  if (tone) blocks.push(`<<<TONE>>>`, tone, `<<<END-TONE>>>`);
   for (const entry of editableEntries) {
     blocks.push(`<<<PLAN: ${entry.id}>>>`);
     blocks.push(JSON.stringify(plans[entry.id].map(({ heading, prompt }) => ({ heading, prompt })), null, 2));
@@ -801,6 +803,7 @@ export async function runPolishNode({
   log = () => {},
 }) {
   const node = readNode(root, subject, nodeId);
+  const toneRule = loadToneRule(root, node.tone ?? null);
   const allEntries = node.steps ?? [];
   const wanted = steps && steps.length > 0 ? new Set(steps) : null;
   const editableEntries = [];
@@ -839,6 +842,7 @@ export async function runPolishNode({
     subject,
     node: nodeId,
     nodeTitle: node.title ?? null,
+    tone: node.tone ?? null,
     model: resolveTextModel(),
     batches: 0,
     steps: [],
@@ -856,6 +860,10 @@ export async function runPolishNode({
   if (editableEntries.length === 0) return report;
 
   if (copy) {
+    if (toneRule) {
+      report.warning = `node ${nodeId} uses tone "${node.tone}", but --copy writes the original unchanged, so the tone is NOT applied`;
+      log(`warning: ${report.warning}`);
+    }
     for (const entry of editableEntries) {
       const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
       const article = readFileSync(files.original, "utf8");
@@ -867,6 +875,7 @@ export async function runPolishNode({
         status: "copied",
         copy: true,
         changed: false,
+        ...(toneRule ? { toneSkipped: true } : {}),
         article: relative(root, files.polish),
         plan: relative(root, files.plan),
         ...(title.status === "failed" ? { titleError: title.error } : { title: title.title }),
@@ -911,6 +920,7 @@ export async function runPolishNode({
       plans,
       protectedTexts,
       contexts,
+      tone: toneRule,
     });
     log(`polish node ${nodeId}: ${batch.length} step(s), ${payload.length} chars`);
 
@@ -1035,11 +1045,18 @@ export async function runPolish({
   const skipped = results.filter((result) => String(result.status).startsWith("skipped-"));
   const failed = results.filter((result) => result.status === "failed");
 
+  // `run` is a neutral repair pass: it never injects a tone. Make that visible
+  // so nobody assumes it preserved the author's voice.
+  const warning = node.tone
+    ? `node ${nodeId} uses tone "${node.tone}", but this is a neutral polish that drops the author's voice; use \`polish-article.mjs node --force\` (via /article --force) to keep it`
+    : null;
+
   return {
     mode: "run",
     subject,
     node: nodeId,
     nodeTitle: node.title,
+    warn: warning,
     steps,
     skipped,
     failed,
