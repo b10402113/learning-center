@@ -49,10 +49,10 @@ import {
   resolveImageProvider,
   writeWebp,
 } from "./image-provider.mjs";
-import { planToneApply, resolveToneName, setNodeField } from "./tone.mjs";
+import { planNodeApply, resolveToneName, setNodeField } from "./tone.mjs";
 
 const usage = `Usage:
-  node src/article-cli.mjs prepare --subject <s> --node <n> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>] [--root <dir>]
+  node src/article-cli.mjs prepare --subject <s> --node <n> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>] [--humanize|--no-humanize] [--root <dir>]
   node src/article-cli.mjs compose --subject <s> --node <n> [--step <id>] [--max-chars <n>] [--root <dir>]
   node src/article-cli.mjs mark    --subject <s> --node <n> [--step <id>] [--root <dir>]
   node src/article-cli.mjs publish --subject <s> --node <n> [--step <id>] [--force] [--root <dir>]
@@ -73,7 +73,11 @@ prepare  writes one material bundle per missing step and lists the publisher job
          voice; --tone none clears it and omitting it keeps the current value. A
          written node is skipped unless --force; a partly written node whose tone
          changes regenerates every step so one node never mixes two voices.
-         --skip-polish copies the original untouched, so the tone is NOT applied.
+         --no-humanize writes humanize: false (the node polish skips pass 2) and
+         --humanize removes it (pass 2 runs again); omitting both keeps the value.
+         A partly written node whose humanize setting changes also regenerates.
+         --skip-polish copies the original untouched, so neither tone nor
+         humanize is applied.
    compose  reads the publisher's curated material.json (sources with type and text)
          and calls the text model once to write output/<node>/<step>/original.md — no
          image markers. The model chooses the H1 from the step's purpose; no title is
@@ -106,9 +110,11 @@ function prepareArticles({
   force = false,
   skipPolish = false,
   tone = undefined,
+  humanize = undefined,
 }) {
   const node = readNode(root, subject, nodeId);
   const desiredTone = tone === undefined ? undefined : !tone || String(tone).trim().toLowerCase() === "none" ? null : resolveToneName(root, tone);
+  const desiredHumanize = humanize === undefined ? undefined : humanize === true;
   const statuses = (node.steps ?? []).map((entry) => {
     const file = join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`);
     const written = existsSync(file) && hasArticleBody(readFileSync(file, "utf8"));
@@ -117,12 +123,14 @@ function prepareArticles({
   });
   const allStepsWritten = statuses.length > 0 && statuses.every((item) => item.written);
   const anyStepsWritten = statuses.some((item) => item.written || item.draft);
-  const plan = planToneApply({
+  const plan = planNodeApply({
     hasSteps: (node.steps ?? []).length > 0,
     allStepsWritten,
     anyStepsWritten,
     currentTone: node.tone ?? null,
     desiredTone,
+    currentHumanize: node.humanize !== false,
+    desiredHumanize,
     force,
   });
 
@@ -134,6 +142,7 @@ function prepareArticles({
       status: "skipped",
       reason: "written",
       tone: plan.tone,
+      humanize: plan.humanize,
       nodeFile: join(root, "learn", subject, "nodes", `${nodeId}.md`),
       teachingPlan: teachingPlanPath(root, subject, nodeId),
       nodeTitle: node.title,
@@ -151,16 +160,23 @@ function prepareArticles({
     };
   }
 
-  // A tone change on a node that already has prose rebuilds every step so one
-  // node never mixes two voices. A single --step run can never do that, so
+  // A settings change on a node that already has prose rebuilds every step so
+  // one node never mixes voices. A single --step run can never do that, so
   // refuse it rather than leave a stale voice on the siblings.
   if (step && plan.action === "regenerate") {
+    const what =
+      plan.reason === "settings-changed"
+        ? "tone or humanize"
+        : plan.reason === "humanize-changed"
+          ? "humanize setting"
+          : "tone";
     throw new Error(
-      `changing the tone of a node that already has prose regenerates every step; run prepare for the whole node, not --step ${step}`,
+      `changing the ${what} of a node that already has prose regenerates every step; run prepare for the whole node, not --step ${step}`,
     );
   }
   const regenerate = plan.action === "regenerate";
   if (desiredTone !== undefined) setNodeField(root, subject, nodeId, "tone", plan.tone);
+  if (desiredHumanize !== undefined) setNodeField(root, subject, nodeId, "humanize", plan.humanize ? null : false);
   if (regenerate) {
     for (const { entry } of statuses) {
       writeFileSync(join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`), "");
@@ -235,6 +251,7 @@ function prepareArticles({
     status: regenerate ? "regenerated" : "prepared",
     reason: plan.reason,
     tone: plan.tone,
+    humanize: plan.humanize,
     nodeFile: join(root, "learn", subject, "nodes", `${nodeId}.md`),
     teachingPlan: teachingPlanPath(root, subject, nodeId),
     nodeTitle: node.title,
@@ -560,6 +577,8 @@ async function main() {
       "max-parallel": { type: "string" },
       "max-chars": { type: "string" },
       tone: { type: "string" },
+      humanize: { type: "boolean", default: undefined },
+      "no-humanize": { type: "boolean", default: undefined },
       root: { type: "string" },
       help: { type: "boolean", default: false },
     },
@@ -587,15 +606,22 @@ async function main() {
     skipPolish: values["skip-polish"],
     planOnly: values["plan-only"],
     tone: values.tone,
+    humanize: values["no-humanize"] ? false : values.humanize ? true : undefined,
     root,
   };
 
   if (mode === "prepare") {
     const report = prepareArticles(target);
     console.log(JSON.stringify(report, null, 2));
-    if (values["skip-polish"] && report.tone) {
+    const willCopy = values["skip-polish"] && report.status !== "skipped";
+    if (willCopy && report.tone) {
       console.error(
         `warning: --skip-polish copies each original unchanged, so the "${report.tone}" tone is NOT applied; run polish without --skip-polish to use it`,
+      );
+    }
+    if (willCopy && report.humanize) {
+      console.error(
+        "warning: --skip-polish copies each original unchanged, so the humanize pass is NOT applied; run polish without --skip-polish to use it",
       );
     }
     return;

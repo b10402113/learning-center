@@ -757,3 +757,54 @@ test("a plain no-tone --force re-composes without blanking existing article bodi
   assert.equal(report.status, "prepared");
   assert.match(readFileSync(join(root, "learn/test/nodes/n1/s1.md"), "utf8"), /Keep me\./);
 });
+
+test("prepare reports humanize as on by default and writes false for --no-humanize", (t) => {
+  const root = fixture(t);
+  const fresh = prepareReport(root);
+  assert.equal(fresh.humanize, true);
+  assert.doesNotMatch(nodeFrontmatter(root), /^humanize:/m);
+
+  write(root, "learn/test/output/n1/s1/original.md", "# Step One\n\nDraft.\n");
+  const off = prepareReport(root, ["--no-humanize"]);
+  assert.equal(off.humanize, false);
+  assert.equal(off.status, "regenerated");
+  assert.match(nodeFrontmatter(root), /^humanize: false$/m);
+});
+
+test("prepare --humanize clears humanize: false on a partly written node", (t) => {
+  const root = fixture(t);
+  prepareReport(root, ["--no-humanize"]);
+  write(root, "learn/test/output/n1/s2/original.md", "# Step Two\n\nDraft.\n");
+  const report = prepareReport(root, ["--humanize"]);
+  assert.equal(report.humanize, true);
+  assert.doesNotMatch(nodeFrontmatter(root), /^humanize:/m);
+});
+
+test("prepare keeps the humanize setting when neither flag is passed", (t) => {
+  const root = fixture(t);
+  prepareReport(root, ["--no-humanize"]);
+  const report = prepareReport(root);
+  assert.equal(report.humanize, false);
+  assert.match(nodeFrontmatter(root), /^humanize: false$/m);
+});
+
+test("a humanize change on a partly written node regenerates every step", (t) => {
+  const root = fixture(t);
+  write(root, "learn/test/output/n1/s1/original.md", "# Step One\n\nOld draft.\n");
+  const report = prepareReport(root, ["--no-humanize"]);
+  assert.equal(report.status, "regenerated");
+  assert.equal(existsSync(join(root, "learn/test/output/n1/s1/original.md")), false);
+  assert.deepEqual(report.steps.map((step) => step.id), ["s1", "s2"]);
+});
+
+test("prepare with --skip-polish warns that humanize is not applied", (t) => {
+  const root = fixture(t);
+  const run = spawnSync(
+    process.execPath,
+    [CLI, "prepare", "--subject", "test", "--node", "n1", "--skip-polish", "--root", root],
+    { encoding: "utf8" },
+  );
+  const report = JSON.parse(run.stdout);
+  assert.equal(report.polishNodeCommand.endsWith("--copy"), true);
+  assert.match(run.stderr, /humanize pass is NOT applied/);
+});

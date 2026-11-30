@@ -48,6 +48,7 @@ Exit code: `0` = no failures, `1` = at least one failure, `2` = bad invocation. 
 | `node-digest-unused` | on a `confirmed`/`written` node, every declared digest is cited by at least one step (draft nodes are exempt) |
 | `node-tone-type` | node `tone` is a non-empty string when present |
 | `node-tone-unknown` | a node `tone` names an existing `prompts/tones/<slug>.md` file |
+| `node-humanize-type` | node `humanize` is a boolean when present |
 | `tone-registry` | every tone file parses and has the required frontmatter and all seven `##` sections |
 | `tone-slug` | a tone file's frontmatter `slug` equals its filename |
 | `tone-frontmatter` | a tone file declares `author`, `slug`, `aliases`, `source`, `updated` |

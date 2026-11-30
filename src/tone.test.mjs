@@ -6,7 +6,7 @@ import test from "node:test";
 import {
   availableToneNames,
   loadToneRule,
-  planToneApply,
+  planNodeApply,
   readToneRegistry,
   resolveToneName,
   setNodeField,
@@ -99,37 +99,37 @@ test("an invalid tone file is reported as invalid, not unknown", (t) => {
   assert.throws(() => resolveToneName(root, "alpha"), /invalid[\s\S]*句子節奏/);
 });
 
-test("planToneApply skips a written node, rebuilds on a tone change, prepares otherwise", () => {
+test("planNodeApply skips a written node, rebuilds on a tone change, prepares otherwise", () => {
   assert.equal(
-    planToneApply({ hasSteps: true, allStepsWritten: true, anyStepsWritten: true, currentTone: "alpha", desiredTone: "beta" }).action,
+    planNodeApply({ hasSteps: true, allStepsWritten: true, anyStepsWritten: true, currentTone: "alpha", desiredTone: "beta" }).action,
     "skip",
   );
   assert.equal(
-    planToneApply({ hasSteps: true, allStepsWritten: true, anyStepsWritten: true, currentTone: "alpha", desiredTone: undefined, force: true }).action,
+    planNodeApply({ hasSteps: true, allStepsWritten: true, anyStepsWritten: true, currentTone: "alpha", desiredTone: undefined, force: true }).action,
     "prepare",
   );
   assert.equal(
-    planToneApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: true, currentTone: "alpha", desiredTone: "beta" }).action,
+    planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: true, currentTone: "alpha", desiredTone: "beta" }).action,
     "regenerate",
   );
   assert.equal(
-    planToneApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: true, currentTone: "alpha", desiredTone: undefined }).action,
+    planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: true, currentTone: "alpha", desiredTone: undefined }).action,
     "prepare",
   );
   assert.equal(
-    planToneApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: "alpha" }).action,
+    planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: "alpha" }).action,
     "prepare",
   );
   assert.equal(
-    planToneApply({ hasSteps: false, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: "alpha" }).action,
+    planNodeApply({ hasSteps: false, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: "alpha" }).action,
     "prepare",
   );
-  const cleared = planToneApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: true, currentTone: "alpha", desiredTone: null });
+  const cleared = planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: true, currentTone: "alpha", desiredTone: null });
   assert.equal(cleared.action, "regenerate");
   assert.equal(cleared.tone, null);
   // A tone change under --force on a written node still rebuilds every step.
   assert.equal(
-    planToneApply({ hasSteps: true, allStepsWritten: true, anyStepsWritten: true, currentTone: "alpha", desiredTone: "beta", force: true }).action,
+    planNodeApply({ hasSteps: true, allStepsWritten: true, anyStepsWritten: true, currentTone: "alpha", desiredTone: "beta", force: true }).action,
     "regenerate",
   );
 });
@@ -171,4 +171,79 @@ test("the three shipped voice files are valid and alias-resolvable", () => {
   for (const slug of ["gary-chen", "papaya", "dan-koe"]) {
     assert.equal(resolveToneName(root, slug), slug);
   }
+});
+
+test("planNodeApply treats an absent humanize key as enabled and a false as off", () => {
+  const fresh = planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: undefined });
+  assert.equal(fresh.humanize, true);
+  const off = planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: undefined, currentHumanize: false });
+  assert.equal(off.humanize, false);
+});
+
+test("planNodeApply regenerates a partly written node when humanize changes", () => {
+  const turnedOff = planNodeApply({
+    hasSteps: true,
+    allStepsWritten: false,
+    anyStepsWritten: true,
+    currentTone: null,
+    desiredTone: undefined,
+    currentHumanize: true,
+    desiredHumanize: false,
+  });
+  assert.equal(turnedOff.action, "regenerate");
+  assert.equal(turnedOff.reason, "humanize-changed");
+  assert.equal(turnedOff.humanize, false);
+
+  const turnedOn = planNodeApply({
+    hasSteps: true,
+    allStepsWritten: false,
+    anyStepsWritten: true,
+    currentTone: null,
+    desiredTone: undefined,
+    currentHumanize: false,
+    desiredHumanize: true,
+  });
+  assert.equal(turnedOn.action, "regenerate");
+  assert.equal(turnedOn.humanize, true);
+});
+
+test("planNodeApply combines a tone and humanize change into one reason", () => {
+  const plan = planNodeApply({
+    hasSteps: true,
+    allStepsWritten: false,
+    anyStepsWritten: true,
+    currentTone: "alpha",
+    desiredTone: "beta",
+    currentHumanize: true,
+    desiredHumanize: false,
+  });
+  assert.equal(plan.action, "regenerate");
+  assert.equal(plan.reason, "settings-changed");
+});
+
+test("planNodeApply skips a written node unless --force, keeping both settings", () => {
+  const skipped = planNodeApply({
+    hasSteps: true,
+    allStepsWritten: true,
+    anyStepsWritten: true,
+    currentTone: "alpha",
+    desiredTone: "beta",
+    currentHumanize: true,
+    desiredHumanize: false,
+  });
+  assert.equal(skipped.action, "skip");
+  assert.equal(skipped.tone, "alpha");
+  assert.equal(skipped.humanize, true);
+
+  const forced = planNodeApply({
+    hasSteps: true,
+    allStepsWritten: true,
+    anyStepsWritten: true,
+    currentTone: "alpha",
+    desiredTone: "beta",
+    currentHumanize: true,
+    desiredHumanize: false,
+    force: true,
+  });
+  assert.equal(forced.action, "regenerate");
 });

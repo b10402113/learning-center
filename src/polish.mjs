@@ -135,6 +135,7 @@ function redact(message, secrets) {
  * @param {string} [args.articleText]  the article to polish
  * @param {string} [args.articleFile]  or a path to read it from
  * @param {string} [args.instruction]  optional extra editing instruction
+ * @param {string} [args.systemAppend] optional text appended to the system prompt
  * @param {string} [args.outputRoot]   where to save run files (default ./output)
  * @param {boolean} [args.save]        write original.md/polished.md/manifest.json (default true)
  * @param {string} [args.outFile]      also write the polished text here
@@ -158,6 +159,7 @@ export async function polishArticle(args, root = process.cwd(), injected = {}) {
 
   const promptFile = args.promptFile || 'prompts/polish.txt';
   const system = (await fs.readFile(path.join(projectRoot, promptFile), 'utf8'))
+    + (args.systemAppend?.trim() ? `\n\n${args.systemAppend.trim()}\n` : '')
     + (args.instruction?.trim() ? `\n\n## 本次額外要求\n\n${args.instruction.trim()}\n` : '');
 
   const fetchImpl = injected.fetch || globalThis.fetch;

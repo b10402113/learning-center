@@ -1266,6 +1266,13 @@ function checkNodeTone(report, root, file, data, toneRegistry) {
   }
 }
 
+function checkNodeHumanize(report, file, data) {
+  if (data.humanize === undefined) return;
+  if (typeof data.humanize !== "boolean") {
+    report.fail(file, 1, "node-humanize-type", "node humanize must be a boolean when present");
+  }
+}
+
 function checkNode(report, root, subject, scan, digestInfo, node, stepIndex, nodeDigests, layout, blockIds, toneRegistry) {
   const file = rel(root, node.path);
   const parsed = readMarkdown(node.path);
@@ -1276,6 +1283,7 @@ function checkNode(report, root, subject, scan, digestInfo, node, stepIndex, nod
   const { data, body } = parsed;
 
   checkNodeTone(report, root, file, data, toneRegistry);
+  checkNodeHumanize(report, file, data);
 
   for (const key of NODE_FM) {
     if (data[key] === undefined || data[key] === null || data[key] === "") {

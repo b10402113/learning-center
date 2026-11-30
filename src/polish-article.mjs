@@ -780,9 +780,168 @@ function copyOriginal({ files, article, plan }) {
   return { plan, changed: false };
 }
 
+const HUMANIZER_SKILL = ".opencode/skills/zh-tw-humanizer/SKILL.md";
+const HUMANIZE_PROMPT_FILE = "prompts/humanize-node.txt";
+
+function humanizerGuide(root) {
+  const file = join(root, HUMANIZER_SKILL);
+  if (!existsSync(file)) return null;
+  return readFileSync(file, "utf8");
+}
+
+/**
+ * Pass 2: read the humanizer skill and rewrite the pass-1 articles in the
+ * embedded mode for a technical/teaching doc at light intensity. The tone, when
+ * present, calibrates the voice but never overrides a hard guard.
+ *
+ * One model call for the whole batch, split by the existing character ceiling.
+ * A step whose reply fails validation is rescued once with a single-step call;
+ * if that also fails the pass-1 article is kept and reported `fallback: true`,
+ * so a half-rewritten file is never written.
+ */
+async function humanizePayload({ node, entries, articles, toneRule, instruction, fetchImpl, root, guide }) {
+  const editable = entries.map((entry) => entry.id);
+  const manifest = {
+    nodeTitle: node.title ?? null,
+    goal: node.goal ?? null,
+    steps: (node.steps ?? []).map((entry, position) => ({
+      order: position + 1,
+      id: entry.id,
+      purpose: entry.purpose ?? null,
+      editable: editable.includes(entry.id),
+    })),
+  };
+  const blocks = [`<<<NODE>>>`, JSON.stringify(manifest, null, 2), `<<<END-NODE>>>`];
+  if (toneRule) blocks.push(`<<<TONE>>>`, toneRule, `<<<END-TONE>>>`);
+  for (const entry of entries) {
+    blocks.push(`<<<STEP: ${entry.id}>>>`);
+    blocks.push(articles[entry.id]);
+    blocks.push(`<<<END-STEP>>>`);
+  }
+  const result = await polishArticle(
+    {
+      articleText: blocks.join("\n\n"),
+      promptFile: HUMANIZE_PROMPT_FILE,
+      systemAppend: guide ?? undefined,
+      instruction: [PROTECT_NOTE, instruction?.trim()].filter(Boolean).join("\n\n"),
+      save: false,
+    },
+    root,
+    fetchImpl ? { fetch: fetchImpl } : {},
+  );
+  return parseNodeReply(result.text);
+}
+
+async function humanizeOne({ article, plan, toneRule, instruction, fetchImpl, root, guide }) {
+  const anchors = protectAnchors(article, plan);
+  const { text, restore } = protectArticle(anchors.text);
+  const payload = toneRule ? `<<<TONE>>>\n${toneRule}\n<<<END-TONE>>>\n\n${text}` : text;
+  const injected = fetchImpl ? { fetch: fetchImpl } : {};
+  let result;
+  try {
+    result = await polishArticle(
+      {
+        articleText: payload,
+        promptFile: HUMANIZE_PROMPT_FILE,
+        systemAppend: guide ?? undefined,
+        instruction: [PROTECT_NOTE, instruction?.trim()].filter(Boolean).join("\n\n"),
+        save: false,
+      },
+      root,
+      injected,
+    );
+  } catch (error) {
+    return { error: error?.message ?? "humanize request failed" };
+  }
+  try {
+    anchorTokensIntact(result.text, anchors.tokens);
+    const next = withTrailingNewline(article, anchors.restore(restore(result.text)));
+    validatePolishedArticle({ original: article, next });
+    return { next };
+  } catch (error) {
+    return { error: error?.message ?? "humanize failed" };
+  }
+}
+
+async function applyHumanizePass({ root, subject, node, entries, toneRule, instruction, fetchImpl, maxChars, log }) {
+  const guide = humanizerGuide(root);
+  if (!guide) {
+    return { steps: [], skippedReason: `humanizer guide not found at ${HUMANIZER_SKILL}` };
+  }
+  const articles = {};
+  const restores = {};
+  const anchorSets = {};
+  for (const entry of entries) {
+    const files = jobFiles(root, { subject, node: node.id, step: entry.id });
+    const article = readFileSync(files.polish, "utf8");
+    const anchors = protectAnchors(article, entry.plan);
+    const masked = protectArticle(anchors.text);
+    restores[entry.id] = (text) => masked.restore(anchors.restore(text));
+    anchorSets[entry.id] = anchors;
+    articles[entry.id] = masked.text;
+  }
+  const batches = splitNodeBatches(
+    entries.map((entry) => ({ id: entry.id, chars: articles[entry.id].length })),
+    maxChars,
+  ).map((batch) => batch.map((item) => entries.find((entry) => entry.id === item.id)));
+
+  const results = [];
+  for (const batch of batches) {
+    log(`humanize node ${node.id}: ${batch.length} step(s)`);
+    let reply = null;
+    let batchError = null;
+    try {
+      reply = await humanizePayload({ node, entries: batch, articles, toneRule, instruction, fetchImpl, root, guide });
+    } catch (error) {
+      batchError = error?.message ?? "humanize request failed";
+    }
+    for (const entry of batch) {
+      const files = jobFiles(root, { subject, node: node.id, step: entry.id });
+      const pass1 = readFileSync(files.polish, "utf8");
+      let next = null;
+      let error = batchError;
+      const raw = reply?.steps.get(entry.id);
+      if (!batchError && raw) {
+        try {
+          if (reply.unterminated.includes(entry.id)) throw new Error("reply block is not terminated");
+          anchorTokensIntact(raw, anchorSets[entry.id].tokens);
+          next = withTrailingNewline(pass1, restores[entry.id](raw));
+          validatePolishedArticle({ original: pass1, next });
+        } catch (failure) {
+          next = null;
+          error = failure?.message ?? "humanized article failed validation";
+        }
+      } else if (!batchError) {
+        error = "the model did not return this step";
+      }
+      if (!next) {
+        const rescue = await humanizeOne({ article: pass1, plan: entry.plan, toneRule, instruction, fetchImpl, root, guide });
+        if (rescue.error) {
+          error = rescue.error;
+        } else {
+          next = rescue.next;
+        }
+      }
+      results.push({ entry, next, error });
+    }
+  }
+  return { steps: results };
+}
+
+function writeHumanized({ root, subject, node, entry, article }) {
+  const files = jobFiles(root, { subject, node, step: entry.id });
+  writeFileSync(files.polish, article);
+  rmSync(join(root, "learn", subject, "nodes", node, `${entry.id}.quiz.json`), { force: true });
+  return writeTitle({ root, subject, node, step: entry.id });
+}
+
 /**
  * Node-level polish: one model call for the whole node, so the steps can share
  * terminology, drop repeated explanations and hand off to each other.
+ *
+ * Pass 1 rewrites continuity, terminology and tone. Pass 2 (unless the node has
+ * `humanize: false`) runs the same articles through the humanizer skill so the
+ * final prose reads like a person wrote it. Pass 2 never touches the plan.
  *
  * Only the steps this run prepared are editable. Published neighbours appear in
  * the manifest (and their head/tail excerpts as context) but are never written.
@@ -843,6 +1002,7 @@ export async function runPolishNode({
     node: nodeId,
     nodeTitle: node.title ?? null,
     tone: node.tone ?? null,
+    humanize: node.humanize !== false,
     model: resolveTextModel(),
     batches: 0,
     steps: [],
@@ -860,8 +1020,11 @@ export async function runPolishNode({
   if (editableEntries.length === 0) return report;
 
   if (copy) {
-    if (toneRule) {
-      report.warning = `node ${nodeId} uses tone "${node.tone}", but --copy writes the original unchanged, so the tone is NOT applied`;
+    const parts = [];
+    if (toneRule) parts.push(`the "${node.tone}" tone is NOT applied`);
+    if (report.humanize) parts.push("the humanize pass is NOT applied");
+    if (parts.length > 0) {
+      report.warning = `node ${nodeId} sets ${toneRule && report.humanize ? "a tone and humanize" : toneRule ? "a tone" : "humanize"}, but --copy writes the original unchanged, so ${parts.join(" and ")}`;
       log(`warning: ${report.warning}`);
     }
     for (const entry of editableEntries) {
@@ -876,6 +1039,7 @@ export async function runPolishNode({
         copy: true,
         changed: false,
         ...(toneRule ? { toneSkipped: true } : {}),
+        ...(report.humanize ? { humanizeSkipped: true } : {}),
         article: relative(root, files.polish),
         plan: relative(root, files.plan),
         ...(title.status === "failed" ? { titleError: title.error } : { title: title.title }),
@@ -1019,6 +1183,48 @@ export async function runPolishNode({
         ...(error ? { error } : {}),
         ...(title.status === "failed" ? { titleError: title.error } : { title: title.title }),
       });
+    }
+  }
+
+  // Pass 2: rewrite the pass-1 articles with the humanizer skill. It never
+  // touches the plan, and a step that cannot be rewritten keeps its pass-1
+  // prose and is reported `fallback: true`, so a half-edited file is never
+  // written.
+  if (report.humanize) {
+    const done = editableEntries.filter((entry) =>
+      existsSync(jobFiles(root, { subject, node: nodeId, step: entry.id }).polish),
+    );
+    const pass = await applyHumanizePass({
+      root,
+      subject,
+      node,
+      entries: done,
+      toneRule,
+      instruction,
+      fetchImpl,
+      maxChars,
+      log,
+    });
+    if (pass.skippedReason) {
+      report.humanizeSkippedReason = pass.skippedReason;
+    } else {
+      const byId = new Map(report.steps.map((step) => [step.id, step]));
+      for (const { entry, next, error } of pass.steps) {
+        const step = byId.get(entry.id);
+        if (!step) continue;
+        if (!next) {
+          step.fallback = true;
+          step.humanizeFallback = true;
+          step.error = error;
+          continue;
+        }
+        const before = readFileSync(jobFiles(root, { subject, node: nodeId, step: entry.id }).polish, "utf8");
+        if (next !== before) {
+          writeHumanized({ root, subject, node: nodeId, entry, article: next });
+          step.humanized = true;
+          step.changed = true;
+        }
+      }
     }
   }
 

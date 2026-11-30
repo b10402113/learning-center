@@ -175,36 +175,49 @@ export function loadToneRule(root, slug) {
  *
  * `force` alone means "rewrite the selected/compose-able steps again" and is
  * the caller's business (it clears intermediates and re-composes missing
- * originals). This function only decides the TONE-driven rebuild: when a node
+ * originals). This function only decides the setting-driven rebuild: when a node
  * that already carries prose must be emptied wholesale so it never mixes
- * voices. A plain no-tone `--force` keeps the old behaviour (existing article
+ * voices. A plain no-setting `--force` keeps the old behaviour (existing article
  * bodies are left for publish), so its action stays `prepare`/`force` and the
  * caller re-composes rather than blanking articles.
  *
  * desiredTone is undefined when the caller passed no --tone, null for
- * `--tone none`, and a slug otherwise.
+ * `--tone none`, and a slug otherwise. desiredHumanize is undefined when the
+ * caller passed neither flag and a boolean otherwise; an absent `humanize:` key
+ * means enabled, so `currentHumanize` defaults to true.
  */
-export function planToneApply({
+export function planNodeApply({
   hasSteps,
   allStepsWritten,
   anyStepsWritten = false,
   currentTone = null,
   desiredTone,
+  currentHumanize = true,
+  desiredHumanize,
   force = false,
 }) {
-  const current = currentTone || null;
-  const target = desiredTone === undefined ? current : desiredTone || null;
-  const toneChanged = desiredTone !== undefined && target !== current;
+  const tone = currentTone || null;
+  const humanize = currentHumanize !== false;
+  const targetTone = desiredTone === undefined ? tone : desiredTone || null;
+  const targetHumanize = desiredHumanize === undefined ? humanize : desiredHumanize !== false;
+  const toneChanged = desiredTone !== undefined && targetTone !== tone;
+  const humanizeChanged = desiredHumanize !== undefined && targetHumanize !== humanize;
   if (allStepsWritten && !force) {
-    return { action: "skip", reason: "written", tone: current };
+    return { action: "skip", reason: "written", tone, humanize };
   }
-  // Changing the voice of a node that already has prose forces a full rebuild,
-  // even under --step: one node must never carry two voices.
-  if (hasSteps && anyStepsWritten && toneChanged) {
-    return { action: "regenerate", reason: "tone-changed", tone: target };
+  // Changing the voice or the humanize pass of a node that already has prose
+  // forces a full rebuild, even under --step: one node must never mix settings.
+  if (hasSteps && anyStepsWritten && (toneChanged || humanizeChanged)) {
+    const reason = toneChanged && humanizeChanged ? "settings-changed" : toneChanged ? "tone-changed" : "humanize-changed";
+    return { action: "regenerate", reason, tone: targetTone, humanize: targetHumanize };
   }
-  if (force) return { action: "prepare", reason: "force", tone: target };
-  return { action: "prepare", reason: hasSteps ? "missing-steps" : "empty", tone: target };
+  if (force) return { action: "prepare", reason: "force", tone: targetTone, humanize: targetHumanize };
+  return {
+    action: "prepare",
+    reason: hasSteps ? "missing-steps" : "empty",
+    tone: targetTone,
+    humanize: targetHumanize,
+  };
 }
 
 function splitFrontmatter(text) {

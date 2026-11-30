@@ -10,17 +10,24 @@ const usage = `Usage:
 
 node   polishes a whole node in one model call: every prepared step shares its
        terminology, drops repeated explanations and hands off to the next step.
+       Then, unless the node sets humanize: false, a second pass rewrites the
+       polished articles through the zh-tw-humanizer skill for technical/teaching
+       prose at light intensity; the plan is never touched by pass 2.
        Only steps with an original.md but no polish.md are edited unless --force
        is given; already published neighbours are read-only context. When the
        payload is too large it splits in halves at step boundaries and polishes
        each batch on its own. A step whose reply fails validation is rescued with
        a single-step polish (up to two attempts), then copied through unchanged.
-       It writes each step's polish.md and image plan and copies the H1 back into
-       the node. A changed article drops its <step>.quiz.json.
+       A step pass 2 cannot rewrite keeps its pass-1 prose and reports
+       `humanizeFallback: true`. It writes each step's polish.md and image plan
+       and copies the H1 back into the node. A changed article drops its
+       <step>.quiz.json.
 
        --copy skips the text model: every prepared step's original.md is copied
-       to polish.md unchanged and the plan stays as written. /batch-nodes
-       -skip-polish uses it so the publisher's first draft is the article.
+       to polish.md unchanged and the plan stays as written. It warns when the
+       node sets a tone or leaves humanize enabled, because neither is applied.
+       /batch-nodes -skip-polish uses it so the publisher's first draft is the
+       article.
        --max-chars caps the payload (default 180000, or POLISH_NODE_MAX_CHARS).
        --context-off leaves the neighbouring head/tail excerpts out.
 

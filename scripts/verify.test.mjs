@@ -2530,3 +2530,13 @@ test("a node tone that is not a string is rejected", (t) => {
   update(root, "learn/test/nodes/n1.md", "status: confirmed", "status: confirmed\ntone: \"\"");
   assert.ok(failures(root).includes("node-tone-type"));
 });
+
+test("a node humanize boolean is accepted, a non-boolean is rejected", (t) => {
+  const valid = fixture(t);
+  update(valid, "learn/test/nodes/n1.md", "status: confirmed", "status: confirmed\nhumanize: false");
+  assert.ok(!failures(valid).includes("node-humanize-type"), JSON.stringify(failures(valid)));
+
+  const invalid = fixture(t);
+  update(invalid, "learn/test/nodes/n1.md", "status: confirmed", 'status: confirmed\nhumanize: "no"');
+  assert.ok(failures(invalid).includes("node-humanize-type"));
+});

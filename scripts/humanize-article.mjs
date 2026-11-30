@@ -353,7 +353,7 @@ export function applyHumanize({ root, subject, node: nodeId, step, summary = nul
   };
 }
 
-const usage = `Usage:
+const usage = `Usage (LEGACY — manual repair only; /article's node polish now runs pass 2 itself):
   node scripts/humanize-article.mjs prepare --subject <s> --node <n> [--step <id>] [--root <dir>]
   node scripts/humanize-article.mjs apply   --subject <s> --node <n> --step <id> [--summary <text>] [--root <dir>]
 
@@ -363,7 +363,11 @@ prepare  copies each eligible step's article to output/<node>/<step>/humanized.m
 apply    validates the copies against the official article and plan, then
          writes both back only when every protected part is unchanged. A failed
          validation leaves the official files untouched and keeps the copies
-         for repair.`;
+         for repair.
+
+         This is no longer part of the active pipeline: /article's polish
+         pass 2 runs the humanizer skill itself. Use this only to repair an
+         already-published article by hand.`;
 
 async function main() {
   const { values, positionals } = parseArgs({
