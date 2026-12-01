@@ -173,77 +173,10 @@ test("the three shipped voice files are valid and alias-resolvable", () => {
   }
 });
 
-test("planNodeApply treats an absent humanize key as enabled and a false as off", () => {
-  const fresh = planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: undefined });
-  assert.equal(fresh.humanize, true);
-  const off = planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: false, currentTone: null, desiredTone: undefined, currentHumanize: false });
-  assert.equal(off.humanize, false);
-});
-
-test("planNodeApply regenerates a partly written node when humanize changes", () => {
-  const turnedOff = planNodeApply({
-    hasSteps: true,
-    allStepsWritten: false,
-    anyStepsWritten: true,
-    currentTone: null,
-    desiredTone: undefined,
-    currentHumanize: true,
-    desiredHumanize: false,
-  });
-  assert.equal(turnedOff.action, "regenerate");
-  assert.equal(turnedOff.reason, "humanize-changed");
-  assert.equal(turnedOff.humanize, false);
-
-  const turnedOn = planNodeApply({
-    hasSteps: true,
-    allStepsWritten: false,
-    anyStepsWritten: true,
-    currentTone: null,
-    desiredTone: undefined,
-    currentHumanize: false,
-    desiredHumanize: true,
-  });
-  assert.equal(turnedOn.action, "regenerate");
-  assert.equal(turnedOn.humanize, true);
-});
-
-test("planNodeApply combines a tone and humanize change into one reason", () => {
-  const plan = planNodeApply({
-    hasSteps: true,
-    allStepsWritten: false,
-    anyStepsWritten: true,
-    currentTone: "alpha",
-    desiredTone: "beta",
-    currentHumanize: true,
-    desiredHumanize: false,
-  });
-  assert.equal(plan.action, "regenerate");
-  assert.equal(plan.reason, "settings-changed");
-});
-
-test("planNodeApply skips a written node unless --force, keeping both settings", () => {
-  const skipped = planNodeApply({
-    hasSteps: true,
-    allStepsWritten: true,
-    anyStepsWritten: true,
-    currentTone: "alpha",
-    desiredTone: "beta",
-    currentHumanize: true,
-    desiredHumanize: false,
-  });
-  assert.equal(skipped.action, "skip");
-  assert.equal(skipped.tone, "alpha");
-  assert.equal(skipped.humanize, true);
-
-  const forced = planNodeApply({
-    hasSteps: true,
-    allStepsWritten: true,
-    anyStepsWritten: true,
-    currentTone: "alpha",
-    desiredTone: "beta",
-    currentHumanize: true,
-    desiredHumanize: false,
-    force: true,
-  });
-  assert.equal(forced.action, "regenerate");
+test("legacy humanize settings do not enable a second pass or regenerate prose", () => {
+  for (const desiredHumanize of [true, false]) {
+    const plan = planNodeApply({ hasSteps: true, allStepsWritten: false, anyStepsWritten: true, currentHumanize: !desiredHumanize, desiredHumanize });
+    assert.equal(plan.action, "prepare");
+    assert.equal(plan.humanize, false);
+  }
 });

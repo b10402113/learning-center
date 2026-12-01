@@ -1,57 +1,26 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import test from "node:test";
 
-const BATCH = resolve(".opencode/skills/batch-nodes/SKILL.md");
-const ARTICLE = resolve(".opencode/skills/article/SKILL.md");
-const POLISH = resolve(".opencode/skills/polish-article/SKILL.md");
-const AGENTS = resolve("AGENTS.md");
-
-function read(file) {
-  return readFileSync(file, "utf8");
+for (const directory of [".agents/skills", ".opencode/skills"]) {
+  test(`${directory} routes article and batch to the shared single-pass protocol`, () => {
+    for (const name of ["article", "batch-nodes", "polish-article"]) {
+      const text = readFileSync(`${directory}/${name}/SKILL.md`, "utf8");
+      assert.match(text, /docs\/reference\/node-polish\.md/);
+      assert.match(text, /single-pass polish/);
+      assert.doesNotMatch(text, /two polish passes|runs both polish passes|pass 2（預設開啟/);
+    }
+    const batch = readFileSync(`${directory}/batch-nodes/SKILL.md`, "utf8");
+    assert.match(batch, /four phases/);
+    assert.match(batch, /Structural failure/);
+    assert.match(batch, /-no-humanize.*deprecated/);
+  });
 }
 
-test("batch-nodes skill documents four phases and no Humanize phase", () => {
-  const text = read(BATCH);
-  assert.match(text, /four phases/i);
-  assert.match(text, /\/article`\s*\(two polish passes\)\s*→\s*`\/generate-images`\s*→\s*`\/quiz-gen`/);
-  assert.doesNotMatch(text, /\*\*4\. \*\*Humanize\*\*|\bHumanize phase\b/);
-  assert.doesNotMatch(text, /speak-human-tw/);
-  assert.doesNotMatch(text, /^- `-skip-humanize`/m);
-});
-
-test("batch-nodes skill documents -no-humanize and rejects -skip-humanize", () => {
-  const text = read(BATCH);
-  assert.match(text, /`-no-humanize`/);
-  assert.match(text, /`-skip-humanize` is removed/);
-});
-
-test("the active pipeline docs describe the humanize pass as pass 2", () => {
-  for (const file of [ARTICLE, POLISH, AGENTS]) {
-    const text = read(file);
-    assert.match(text, /pass 2/i);
-    assert.doesNotMatch(text, /speak-human-tw/);
-  }
-});
-
-test("AGENTS learner pipeline no longer lists a Humanize stage", () => {
-  const text = read(AGENTS);
-  assert.doesNotMatch(text, /→ \/humanize-article/);
-  assert.match(text, /two polish passes/);
-});
-
-test("the batch pipeline names four phases and rejects the removed flags", () => {
-  const text = read(AGENTS);
-  assert.match(text, /Nodes → Article \(two polish passes\) → Generate → Quiz, four phases/);
-  assert.match(text, /`-skip-humanize` (is|are) removed/);
-  assert.match(text, /`-no-humanize` passes `--no-humanize`/);
-});
-
-test("the active pipeline docs never present -skip-humanize as a current flag", () => {
-  for (const file of [BATCH, ARTICLE, POLISH, AGENTS]) {
-    const text = read(file);
-    assert.doesNotMatch(text, /^- `-skip-humanize`/m, `${file} still documents -skip-humanize as a flag`);
-    assert.doesNotMatch(text, /speak-human-tw/, `${file} still mentions speak-human-tw`);
-  }
+test("the shared contract describes retained traces and comparison isolation", () => {
+  const protocol = readFileSync("docs/reference/node-polish.md", "utf8");
+  assert.match(protocol, /attempt-1\.request\.json/);
+  assert.match(protocol, /comparison never replaces/);
+  assert.match(protocol, /Long sentences never trigger another model call/);
+  assert.match(readFileSync("AGENTS.md", "utf8"), /Article \(single-pass polish\) → Generate → Quiz, four phases/);
 });

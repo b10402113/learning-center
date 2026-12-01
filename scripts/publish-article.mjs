@@ -37,6 +37,13 @@ export async function publishArticles({ root, subject, node: nodeId, step = null
   const node = readNode(root, subject, nodeId);
   const entries = selectSteps(node, step);
   const prepared = new Set(readJson(prepareFile(root, subject, nodeId))?.steps ?? []);
+  const stateFile = join(root, "learn", subject, "output", nodeId, "polish-state.json");
+  const state = readJson(stateFile) ?? (existsSync(stateFile) ? { status: "failed", run: stateFile } : null);
+  if (state && (state.status !== "completed" || !Array.isArray(state.steps))) {
+    return { mode: "publish", subject, node: nodeId,
+      steps: entries.map(entry => ({ id: entry.id, status: "failed", error: `node polish is ${state.status}; inspect ${state.run}/report.json and rerun polish` })),
+      verify: { pass: false, failures: ["node polish has not completed successfully"] } };
+  }
   const results = [];
   for (const entry of entries) {
     const files = jobFiles(root, { subject, node: nodeId, step: entry.id });

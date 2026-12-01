@@ -33,7 +33,7 @@ test('潤飾後回傳模型文字，並正確送出文章', async () => {
   const result = await polishArticle({ articleText: '這是奇怪的文章。', save: false }, process.cwd(), { fetch });
   assert.equal(result.text, '這是潤飾後的文章。');
   assert.equal(sent.body.messages[1].content, '這是奇怪的文章。');
-  assert.match(sent.body.messages[0].content, /潤飾/);
+  assert.match(sent.body.messages[0].content, /改寫|潤飾/);
   assert.equal(sent.body.model, 'test-model');
   assert.match(sent.url, /\/v1\/chat\/completions$/);
   assert.match(sent.headers.Authorization, /^Bearer test-key/);
@@ -119,4 +119,27 @@ test('responseText 支援 data 包裝與 content parts', () => {
   assert.equal(responseText({ data: { choices: [{ message: { content: 'a' } }] } }), 'a');
   assert.equal(responseText({ choices: [{ message: { content: [{ type: 'text', text: 'b' }] } }] }), 'b');
   assert.equal(responseText({ output_text: 'c' }), 'c');
+});
+
+
+test('trace saves every HTTP attempt, raw response and failed manifest without authorization', async () => {
+  const traceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'polish-trace-'));
+  let calls = 0;
+  const fetch = async () => {
+    calls++;
+    if (calls === 1) return failure(429, 'rate limited');
+    return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: '完成' } }] }) };
+  };
+  await polishArticle({ articleText: '文章', save: false, traceDir }, process.cwd(), { fetch });
+  assert.ok(await fs.readFile(path.join(traceDir, 'attempt-1.error.json'), 'utf8'));
+  assert.ok(await fs.readFile(path.join(traceDir, 'attempt-2.response.txt'), 'utf8'));
+  const request = await fs.readFile(path.join(traceDir, 'request.json'), 'utf8');
+  assert.ok(!request.includes(process.env.TEXT_API_KEY));
+  assert.ok(!request.includes('Authorization'));
+  assert.equal(JSON.parse(await fs.readFile(path.join(traceDir, 'manifest.json'))).textRequests, 2);
+  const failedDir = path.join(traceDir, 'failed');
+  await assert.rejects(polishArticle({ articleText: '文章', save: false, traceDir: failedDir }, process.cwd(), { fetch: async () => failure(401, 'invalid') }));
+  assert.equal(JSON.parse(await fs.readFile(path.join(failedDir, 'manifest.json'))).status, 'failed');
+  assert.ok(await fs.readFile(path.join(failedDir, 'request.json'), 'utf8'));
+  await fs.rm(traceDir, { recursive: true, force: true });
 });

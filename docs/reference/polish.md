@@ -1,4 +1,6 @@
-# Polish Template Protocol
+# Legacy Polish Template Protocol
+
+The active Markdown article pipeline uses [Node polish protocol](node-polish.md). The template mechanism below is historical; do not use it for article or batch-nodes.
 
 Shared contract for the polish-template mechanism: `learn-init` lists the templates, `nodes` applies the chosen one via `polish-agent`. A **polish template** is a per-author style guide in `polish/<author-slug>/` — a tone specification in `polish.md` plus one or more **example articles** in `examples/` that show the style applied to a real lesson. The polish-agent reads both before rewriting: the spec says *how the voice works*, the examples show *what the output looks like*. Articles are always drafted directly in the subject's `language`; the template shapes the polish pass only, never the initial draft.
 

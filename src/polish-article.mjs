@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { hasArticleBody, readNode, selectSteps } from "./article.mjs";
 import {
@@ -9,6 +9,7 @@ import {
   readJson,
   readStepPlan,
 } from "./article-agent-bridge.mjs";
+import { longSentences } from "./readability.mjs";
 import { polishArticle } from "./polish.mjs";
 import { resolveTextModel } from "./llm.mjs";
 import { setStepTitle } from "../scripts/set-step-title.mjs";
@@ -52,7 +53,7 @@ function fenceEnd(lines, start, width, marker) {
  * Returns the protected text and a restore function. Blocks are matched first
  * (line level), then inline code and links inside the remaining prose.
  */
-export function protectArticle(markdown) {
+export function protectArticle(markdown, { maskHeading = true } = {}) {
   const original = String(markdown).replace(/\r\n/g, "\n");
   const lines = original.split("\n");
   const tokens = [];
@@ -74,7 +75,7 @@ export function protectArticle(markdown) {
     if (!sawFirstNonEmpty && trimmed !== "") {
       sawFirstNonEmpty = true;
       if (/^#\s+/.test(trimmed)) {
-        out.push(token(line));
+        out.push(maskHeading ? token(line) : line);
         index += 1;
         continue;
       }
@@ -145,6 +146,12 @@ export function protectArticle(markdown) {
     return restored;
   };
   return { text: protectedText, restore, tokens };
+}
+
+function protectionTokensIntact(text, tokens) {
+  for (let index = 0; index < tokens.length; index++) {
+    if (String(text).split(TOKEN(index)).length !== 2) throw new Error("polish lost or duplicated protected content");
+  }
 }
 
 /**
@@ -283,17 +290,30 @@ function codeBlocks(markdown) {
 
 export function validatePolishedArticle({ original, next }) {
   if (!String(next).trim()) throw new Error("polished article is empty");
+  if (!hasArticleBody(String(next))) throw new Error("polished article has no body");
   if (TOKEN_LEFTOVER.test(String(next))) throw new Error("polished article left a protection token behind");
   const originalHeading = firstLine(original);
   const nextHeading = firstLine(next);
   if (!/^#\s+/.test(originalHeading)) throw new Error("original article has no H1");
   if (originalHeading !== nextHeading) throw new Error("polish changed the H1");
+  const headings = text => (protectArticle(text, { maskHeading: false }).text.match(/^#\s+/gm) ?? []).length;
+  if (headings(original) !== headings(next)) throw new Error("polish changed the H1 count");
   if (!equalList(provenanceLines(original), provenanceLines(next))) {
     throw new Error("polish changed a provenance comment");
   }
   if (!equalList(codeBlocks(original), codeBlocks(next))) {
     throw new Error("polish changed a fenced code block");
   }
+  const inlineCode = text => protectArticle(text).tokens.filter(token => /^`[^`\n]+`$/.test(token));
+  if (!equalList(inlineCode(original), inlineCode(next))) {
+    throw new Error("polish changed inline code");
+  }
+  const numbers = text => [...new Set(protectArticle(text).text
+    .replace(/\{\{POLISH_KEEP_\d+\}\}/g, "")
+    .replace(/^#{1,6}[^\n]*$/gm, "")
+    .replace(/^\s*\d+[.)]\s+/gm, "")
+    .match(/\d+(?:\.\d+)?/g) ?? [])].sort();
+  if (!equalList(numbers(original), numbers(next))) throw new Error("polish changed factual numbers");
   if (!equalList(mathBlocks(original), mathBlocks(next))) {
     throw new Error("polish changed a formula block");
   }
@@ -722,10 +742,11 @@ function nodeManifest(node, editable, contexts) {
  * Compose the user message for one batch: the node manifest, then one PLAN and
  * one STEP block per editable step, in teaching order.
  */
-export function buildNodePayload({ node, editableEntries, plans, protectedTexts, contexts = {}, tone = null }) {
+export function buildNodePayload({ node, editableEntries, plans, protectedTexts, contexts = {}, tone = null, example = null }) {
   const editable = editableEntries.map((entry) => entry.id);
   const blocks = [`<<<NODE>>>`, JSON.stringify(nodeManifest(node, editable, contexts), null, 2), `<<<END-NODE>>>`];
   if (tone) blocks.push(`<<<TONE>>>`, tone, `<<<END-TONE>>>`);
+  if (example) blocks.push(`<<<VOICE-EXAMPLE>>>`, example, `<<<END-VOICE-EXAMPLE>>>`);
   for (const entry of editableEntries) {
     blocks.push(`<<<PLAN: ${entry.id}>>>`);
     blocks.push(JSON.stringify(plans[entry.id].map(({ heading, prompt }) => ({ heading, prompt })), null, 2));
@@ -775,11 +796,6 @@ function writeTitle({ root, subject, node, step }) {
   }
 }
 
-function copyOriginal({ files, article, plan }) {
-  writeFileSync(files.polish, article);
-  return { plan, changed: false };
-}
-
 const HUMANIZER_SKILL = ".opencode/skills/zh-tw-humanizer/SKILL.md";
 const HUMANIZE_PROMPT_FILE = "prompts/humanize-node.txt";
 
@@ -790,7 +806,7 @@ function humanizerGuide(root) {
 }
 
 /**
- * Pass 2: read the humanizer skill and rewrite the pass-1 articles in the
+ * Comparison experiment only: read the humanizer skill and rewrite the pass-1 articles in the
  * embedded mode for a technical/teaching doc at light intensity. The tone, when
  * present, calibrates the voice but never overrides a hard guard.
  *
@@ -799,7 +815,7 @@ function humanizerGuide(root) {
  * if that also fails the pass-1 article is kept and reported `fallback: true`,
  * so a half-rewritten file is never written.
  */
-async function humanizePayload({ node, entries, articles, toneRule, instruction, fetchImpl, root, guide }) {
+async function humanizePayload({ node, entries, articles, toneRule, instruction, fetchImpl, root, guide, traceRoot }) {
   const editable = entries.map((entry) => entry.id);
   const manifest = {
     nodeTitle: node.title ?? null,
@@ -825,6 +841,7 @@ async function humanizePayload({ node, entries, articles, toneRule, instruction,
       systemAppend: guide ?? undefined,
       instruction: [PROTECT_NOTE, instruction?.trim()].filter(Boolean).join("\n\n"),
       save: false,
+      traceDir: traceRoot ? mkdtempSync(join(traceRoot, "comparison-request-")) : undefined,
     },
     root,
     fetchImpl ? { fetch: fetchImpl } : {},
@@ -832,7 +849,7 @@ async function humanizePayload({ node, entries, articles, toneRule, instruction,
   return parseNodeReply(result.text);
 }
 
-async function humanizeOne({ article, plan, toneRule, instruction, fetchImpl, root, guide }) {
+async function humanizeOne({ article, plan, toneRule, instruction, fetchImpl, root, guide, traceRoot }) {
   const anchors = protectAnchors(article, plan);
   const { text, restore } = protectArticle(anchors.text);
   const payload = toneRule ? `<<<TONE>>>\n${toneRule}\n<<<END-TONE>>>\n\n${text}` : text;
@@ -844,6 +861,7 @@ async function humanizeOne({ article, plan, toneRule, instruction, fetchImpl, ro
         articleText: payload,
         promptFile: HUMANIZE_PROMPT_FILE,
         systemAppend: guide ?? undefined,
+        traceDir: traceRoot ? mkdtempSync(join(traceRoot, "comparison-repair-")) : undefined,
         instruction: [PROTECT_NOTE, instruction?.trim()].filter(Boolean).join("\n\n"),
         save: false,
       },
@@ -863,7 +881,7 @@ async function humanizeOne({ article, plan, toneRule, instruction, fetchImpl, ro
   }
 }
 
-async function applyHumanizePass({ root, subject, node, entries, toneRule, instruction, fetchImpl, maxChars, log }) {
+async function applyHumanizePass({ root, subject, node, entries, toneRule, instruction, fetchImpl, maxChars, log, traceRoot }) {
   const guide = humanizerGuide(root);
   if (!guide) {
     return { steps: [], skippedReason: `humanizer guide not found at ${HUMANIZER_SKILL}` };
@@ -874,8 +892,8 @@ async function applyHumanizePass({ root, subject, node, entries, toneRule, instr
   for (const entry of entries) {
     const files = jobFiles(root, { subject, node: node.id, step: entry.id });
     const article = readFileSync(files.polish, "utf8");
-    const anchors = protectAnchors(article, entry.plan);
-    const masked = protectArticle(anchors.text);
+    const anchors = { tokens: [], restore: text => text };
+    const masked = protectArticle(article);
     restores[entry.id] = (text) => masked.restore(anchors.restore(text));
     anchorSets[entry.id] = anchors;
     articles[entry.id] = masked.text;
@@ -891,7 +909,7 @@ async function applyHumanizePass({ root, subject, node, entries, toneRule, instr
     let reply = null;
     let batchError = null;
     try {
-      reply = await humanizePayload({ node, entries: batch, articles, toneRule, instruction, fetchImpl, root, guide });
+      reply = await humanizePayload({ node, entries: batch, articles, toneRule, instruction, fetchImpl, root, guide, traceRoot });
     } catch (error) {
       batchError = error?.message ?? "humanize request failed";
     }
@@ -915,7 +933,7 @@ async function applyHumanizePass({ root, subject, node, entries, toneRule, instr
         error = "the model did not return this step";
       }
       if (!next) {
-        const rescue = await humanizeOne({ article: pass1, plan: entry.plan, toneRule, instruction, fetchImpl, root, guide });
+        const rescue = await humanizeOne({ article: pass1, plan: entry.plan, toneRule, instruction, fetchImpl, root, guide, traceRoot });
         if (rescue.error) {
           error = rescue.error;
         } else {
@@ -928,306 +946,216 @@ async function applyHumanizePass({ root, subject, node, entries, toneRule, instr
   return { steps: results };
 }
 
-function writeHumanized({ root, subject, node, entry, article }) {
-  const files = jobFiles(root, { subject, node, step: entry.id });
-  writeFileSync(files.polish, article);
-  rmSync(join(root, "learn", subject, "nodes", node, `${entry.id}.quiz.json`), { force: true });
-  return writeTitle({ root, subject, node, step: entry.id });
-}
-
-/**
- * Node-level polish: one model call for the whole node, so the steps can share
- * terminology, drop repeated explanations and hand off to each other.
- *
- * Pass 1 rewrites continuity, terminology and tone. Pass 2 (unless the node has
- * `humanize: false`) runs the same articles through the humanizer skill so the
- * final prose reads like a person wrote it. Pass 2 never touches the plan.
- *
- * Only the steps this run prepared are editable. Published neighbours appear in
- * the manifest (and their head/tail excerpts as context) but are never written.
- * A step whose batch response fails validation is rescued with a single-step
- * polish; if that also fails the original is copied through unchanged.
- */
+/** One editing pass per batch; structural failures may be rescued once. */
 export async function runPolishNode({
-  root,
-  subject,
-  node: nodeId,
-  steps = null,
-  force = false,
-  copy = false,
-  instruction = null,
-  fetchImpl = null,
-  maxChars = null,
-  context = true,
-  log = () => {},
+  root, subject, node: nodeId, steps = null, force = false, copy = false,
+  instruction = null, fetchImpl = null, maxChars = null, context = true,
+  compareHumanize = false, log = () => {},
 }) {
   const node = readNode(root, subject, nodeId);
   const toneRule = loadToneRule(root, node.tone ?? null);
+  const exampleFile = node.tone ? join(root, "prompts", "examples", `${node.tone}.md`) : null;
+  const example = exampleFile && existsSync(exampleFile) ? readFileSync(exampleFile, "utf8") : null;
   const allEntries = node.steps ?? [];
-  const wanted = steps && steps.length > 0 ? new Set(steps) : null;
-  const editableEntries = [];
-  const skipped = [];
-  const failed = [];
-
+  const wanted = steps?.length ? new Set(steps) : null;
+  const output = join(root, "learn", subject, "output", nodeId);
+  const stateFile = join(output, "polish-state.json");
+  const storedState = readJson(stateFile);
+  const validState = storedState && ["running", "failed", "completed"].includes(storedState.status) && Array.isArray(storedState.steps);
+  const previousState = validState ? storedState : existsSync(stateFile)
+    ? { status: "failed", steps: [], requiresWholeNode: true } : null;
+  const entries = [];
+  const report = { mode: "node", subject, node: nodeId, nodeTitle: node.title ?? null,
+    tone: node.tone ?? null, humanize: false, passes: 1, model: resolveTextModel(),
+    batches: 0, steps: [], skipped: [], failed: [] };
   for (const entry of allEntries) {
     if (wanted && !wanted.has(entry.id)) continue;
     const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
-    const shownOriginal = relative(root, files.original);
     if (!existsSync(files.original) || !hasArticleBody(readFileSync(files.original, "utf8"))) {
-      skipped.push({ id: entry.id, title: entry.title, status: "skipped-no-original", path: shownOriginal });
+      report.skipped.push({ id: entry.id, status: "skipped-no-original", path: relative(root, files.original) });
       continue;
     }
-    if (!existsSync(files.plan)) {
-      skipped.push({ id: entry.id, title: entry.title, status: "skipped-no-plan", path: relative(root, files.plan) });
-      continue;
-    }
-    if (!force && existsSync(files.polish)) {
-      skipped.push({ id: entry.id, title: entry.title, status: "skipped-existing", path: relative(root, files.polish) });
-      continue;
-    }
-    let plan;
     try {
-      plan = planFromDisk(root, { subject, node: nodeId, step: entry.id });
-      if (!plan) throw new Error("image plan is empty");
-    } catch (error) {
-      failed.push({ id: entry.id, title: entry.title, status: "failed", error: error?.message ?? String(error) });
-      continue;
-    }
-    editableEntries.push({ ...entry, plan });
-  }
-
-  const report = {
-    mode: "node",
-    subject,
-    node: nodeId,
-    nodeTitle: node.title ?? null,
-    tone: node.tone ?? null,
-    humanize: node.humanize !== false,
-    model: resolveTextModel(),
-    batches: 0,
-    steps: [],
-    skipped,
-    failed,
-  };
-
-  if (wanted) {
-    for (const id of wanted) {
-      if (!allEntries.some((entry) => entry.id === id)) {
-        failed.push({ id, status: "failed", error: `step "${id}" is not in node ${nodeId}` });
-      }
-    }
-  }
-  if (editableEntries.length === 0) return report;
-
-  if (copy) {
-    const parts = [];
-    if (toneRule) parts.push(`the "${node.tone}" tone is NOT applied`);
-    if (report.humanize) parts.push("the humanize pass is NOT applied");
-    if (parts.length > 0) {
-      report.warning = `node ${nodeId} sets ${toneRule && report.humanize ? "a tone and humanize" : toneRule ? "a tone" : "humanize"}, but --copy writes the original unchanged, so ${parts.join(" and ")}`;
-      log(`warning: ${report.warning}`);
-    }
-    for (const entry of editableEntries) {
-      const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
-      const article = readFileSync(files.original, "utf8");
-      writeFileSync(files.polish, article);
-      const title = writeTitle({ root, subject, node: nodeId, step: entry.id });
-      report.steps.push({
-        id: entry.id,
-        title: entry.title,
-        status: "copied",
-        copy: true,
-        changed: false,
-        ...(toneRule ? { toneSkipped: true } : {}),
-        ...(report.humanize ? { humanizeSkipped: true } : {}),
-        article: relative(root, files.polish),
-        plan: relative(root, files.plan),
-        ...(title.status === "failed" ? { titleError: title.error } : { title: title.title }),
-      });
-    }
-    return report;
-  }
-
-  const protectedTexts = {};
-  const plans = {};
-  const restores = {};
-  const anchorSets = {};
-  for (const entry of editableEntries) {
-    const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
-    const article = readFileSync(files.original, "utf8");
-    const anchors = protectAnchors(article, entry.plan);
-    const protectedArticle = protectArticle(anchors.text);
-    protectedTexts[entry.id] = protectedArticle.text;
-    restores[entry.id] = (text) => protectedArticle.restore(anchors.restore(text));
-    anchorSets[entry.id] = anchors;
-    plans[entry.id] = entry.plan;
-  }
-
-  const batches = splitNodeBatches(
-    editableEntries.map((entry) => ({ id: entry.id, chars: protectedTexts[entry.id].length + JSON.stringify(plans[entry.id]).length })),
-    maxChars,
-    NODE_CONTEXT_ALLOWANCE,
-  ).map((batch) => batch.map((item) => editableEntries.find((entry) => entry.id === item.id)));
-  report.batches = batches.length;
-
-  const promptFile = "prompts/polish-node.txt";
-  const injected = fetchImpl ? { fetch: fetchImpl } : {};
-  const extra = [PROTECT_NOTE, instruction?.trim()].filter(Boolean).join("\n\n");
-
-  for (const batch of batches) {
-    const contexts = context
-      ? neighbourContexts({ root, subject, node: nodeId, editableEntries: batch, allEntries })
-      : {};
-    const payload = buildNodePayload({
-      node,
-      editableEntries: batch,
-      plans,
-      protectedTexts,
-      contexts,
-      tone: toneRule,
-    });
-    log(`polish node ${nodeId}: ${batch.length} step(s), ${payload.length} chars`);
-
-    let reply = null;
-    let batchError = null;
-    try {
-      const result = await polishArticle(
-        { articleText: payload, promptFile, instruction: extra, save: false },
-        root,
-        injected,
-      );
-      reply = parseNodeReply(result.text);
-    } catch (error) {
-      batchError = error?.message ?? "polish request failed";
-    }
-
-    for (const entry of batch) {
-      const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
-      const article = readFileSync(files.original, "utf8");
-      let next = null;
-      let attempts = 1;
-      let rescued = false;
-      let error = batchError;
-
-      const rawStep = reply?.steps.get(entry.id);
-      if (!batchError && rawStep) {
-        try {
-          if (reply.unterminated.includes(entry.id)) throw new Error("reply block is not terminated");
-          anchorTokensIntact(rawStep, anchorSets[entry.id].tokens);
-          next = withTrailingNewline(article, restores[entry.id](rawStep));
-          validatePolishedArticle({ original: article, next });
-        } catch (failure) {
-          next = null;
-          error = failure?.message ?? "polished article failed validation";
-        }
-      } else if (!batchError) {
-        error = "the model did not return this step";
-      }
-
-      if (!next) {
-        const rescue = await polishProse({ article, plan: entry.plan, instruction, fetchImpl, root });
-        attempts += rescue.attempts ?? 2;
-        if (rescue.error) {
-          error = rescue.error;
-        } else {
-          next = rescue.next;
-          rescued = true;
-        }
-      }
-
-      if (!next) {
-        copyOriginal({ files, article, plan: entry.plan });
-        const title = writeTitle({ root, subject, node: nodeId, step: entry.id });
-        report.steps.push({
-          id: entry.id,
-          title: entry.title,
-          status: "copied",
-          fallback: true,
-          changed: false,
-          attempts,
-          error,
-          article: relative(root, files.polish),
-          plan: relative(root, files.plan),
-          ...(title.status === "failed" ? { titleError: title.error } : { title: title.title }),
-        });
+      const plan = planFromDisk(root, { subject, node: nodeId, step: entry.id });
+      if (!plan) {
+        if (existsSync(files.plan)) throw new Error("image plan JSON is unreadable");
+        report.skipped.push({ id: entry.id, status: "skipped-no-plan", path: relative(root, files.plan) });
         continue;
       }
-
-      let planChanged = false;
-      let planError = null;
-      const rawPlan = reply?.plans.get(entry.id);
-      if (rawPlan) {
-        try {
-          const rewritten = applyPlanRewrite(rawPlan, entry.plan);
-          planChanged = JSON.stringify(rewritten) !== JSON.stringify(entry.plan);
-          if (planChanged) writeFileSync(files.plan, `${JSON.stringify(planForDisk(rewritten), null, 2)}\n`);
-        } catch (failure) {
-          planError = failure?.message ?? "image plan rewrite failed";
-        }
+      if (!force && existsSync(files.polish) && (!previousState || previousState.status === "completed")) {
+        report.skipped.push({ id: entry.id, status: "skipped-existing", path: relative(root, files.polish) });
+        continue;
       }
-
-      writeFileSync(files.polish, next);
-      if (next !== article) rmSync(join(root, "learn", subject, "nodes", nodeId, `${entry.id}.quiz.json`), { force: true });
-      const title = writeTitle({ root, subject, node: nodeId, step: entry.id });
-      report.steps.push({
-        id: entry.id,
-        title: entry.title,
-        status: "polished",
-        changed: next !== article,
-        planChanged,
-        attempts,
-        ...(rescued ? { rescued: true } : {}),
-        article: relative(root, files.polish),
-        plan: relative(root, files.plan),
-        ...(planError ? { planError } : {}),
-        ...(error ? { error } : {}),
-        ...(title.status === "failed" ? { titleError: title.error } : { title: title.title }),
-      });
+      // Old anchors freeze partial sentences. Image markers already protect positions.
+      entries.push({ ...entry, plan: plan.map(({ anchor, ...item }) => item),
+        originalPlan: plan, article: readFileSync(files.original, "utf8") });
+    } catch (error) {
+      report.failed.push({ id: entry.id, status: "failed", error: error.message });
     }
   }
-
-  // Pass 2: rewrite the pass-1 articles with the humanizer skill. It never
-  // touches the plan, and a step that cannot be rewritten keeps its pass-1
-  // prose and is reported `fallback: true`, so a half-edited file is never
-  // written.
-  if (report.humanize) {
-    const done = editableEntries.filter((entry) =>
-      existsSync(jobFiles(root, { subject, node: nodeId, step: entry.id }).polish),
-    );
-    const pass = await applyHumanizePass({
-      root,
-      subject,
-      node,
-      entries: done,
-      toneRule,
-      instruction,
-      fetchImpl,
-      maxChars,
-      log,
-    });
-    if (pass.skippedReason) {
-      report.humanizeSkippedReason = pass.skippedReason;
-    } else {
-      const byId = new Map(report.steps.map((step) => [step.id, step]));
-      for (const { entry, next, error } of pass.steps) {
-        const step = byId.get(entry.id);
-        if (!step) continue;
-        if (!next) {
-          step.fallback = true;
-          step.humanizeFallback = true;
-          step.error = error;
+  for (const id of wanted ?? []) {
+    if (!allEntries.some(entry => entry.id === id)) report.failed.push({ id, status: "failed", error: `step "${id}" is not in node ${nodeId}` });
+  }
+  if (wanted && previousState?.requiresWholeNode) {
+    report.failed.push({ status: "failed", error: "previous polish state is unreadable; rerun the whole node without --step" });
+  }
+  if (previousState && previousState.status !== "completed") {
+    for (const id of previousState.steps ?? []) {
+      if (!entries.some(entry => entry.id === id)) {
+        report.failed.push({ id, status: "failed", error: "previous node polish was incomplete; rerun all of its steps" });
+      }
+    }
+  }
+  if (!entries.length && !report.failed.length) return report;
+  const runs = join(output, "polish-runs");
+  mkdirSync(runs, { recursive: true });
+  const runDir = mkdtempSync(join(runs, `${new Date().toISOString().replace(/[:.]/g, "-")}-`));
+  report.run = relative(root, runDir);
+  const save = (name, value) => {
+    const file = join(runDir, name);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
+  };
+  const state = status => {
+    const temporary = join(runDir, "state.tmp");
+    writeFileSync(temporary, `${JSON.stringify({ status, run: report.run,
+      requiresWholeNode: Boolean(wanted && previousState?.requiresWholeNode),
+      steps: [...new Set([...entries.map(e => e.id), ...report.failed.map(e => e.id).filter(id => allEntries.some(entry => entry.id === id))])] }, null, 2)}\n`);
+    renameSync(temporary, stateFile);
+  };
+  state("running");
+  save("node.md", readFileSync(join(root, "learn", subject, "nodes", `${nodeId}.md`), "utf8"));
+  if (toneRule) save("tone.md", toneRule);
+  if (example) save("example.md", example);
+  for (const entry of entries) {
+    save(`input/${entry.id}.md`, entry.article);
+    save(`input/${entry.id}.plan.json`, entry.originalPlan);
+  }
+  const call = async (batch, articles, label, repair = null) => {
+    const requestDir = mkdtempSync(join(runDir, `${label}-`));
+    const protectedTexts = {};
+    const restores = {};
+    const tokenSets = {};
+    const plans = {};
+    for (const entry of batch) {
+      const masked = protectArticle(articles[entry.id], { maskHeading: false });
+      protectedTexts[entry.id] = masked.text;
+      restores[entry.id] = masked.restore;
+      tokenSets[entry.id] = masked.tokens;
+      plans[entry.id] = entry.plan;
+    }
+    const contexts = context ? neighbourContexts({ root, subject, node: nodeId, editableEntries: batch, allEntries }) : {};
+    const payload = buildNodePayload({ node, editableEntries: batch, plans, protectedTexts, contexts, tone: toneRule, example });
+    const result = {};
+    try {
+      log(`${label} node ${nodeId}: ${batch.length} step(s), ${payload.length} chars`);
+      const reply = await polishArticle({ articleText: payload, promptFile: "prompts/polish-node.txt",
+        instruction: [PROTECT_NOTE, instruction?.trim(), repair].filter(Boolean).join("\n\n"),
+        save: false, traceDir: requestDir }, root, fetchImpl ? { fetch: fetchImpl } : {});
+      const parsed = parseNodeReply(reply.text);
+      for (const entry of batch) {
+        try {
+          const raw = parsed.steps.get(entry.id);
+          if (!raw) throw new Error("the model did not return this step");
+          if (parsed.unterminated.includes(entry.id)) throw new Error("reply block is not terminated");
+          protectionTokensIntact(raw, tokenSets[entry.id]);
+          const next = withTrailingNewline(articles[entry.id], restores[entry.id](raw));
+          validatePolishedArticle({ original: articles[entry.id], next });
+          let plan = entry.plan;
+          let planError;
+          try {
+            const rawPlan = parsed.plans.get(entry.id);
+            if (rawPlan) plan = applyPlanRewrite(rawPlan, entry.plan);
+            else planError = "the model did not return this image plan; kept the input plan";
+          } catch (error) { planError = error.message; }
+          result[entry.id] = { next, plan, ...(planError ? { planError } : {}) };
+        } catch (error) { result[entry.id] = { error: error.message }; }
+      }
+    } catch (error) {
+      for (const entry of batch) result[entry.id] = { error: error.message };
+    }
+    writeFileSync(join(requestDir, "validation.json"), `${JSON.stringify(result, null, 2)}\n`);
+    return result;
+  };
+  try {
+    const batches = splitNodeBatches(entries.map(entry => ({ id: entry.id,
+      chars: entry.article.length + JSON.stringify(entry.plan).length })), maxChars,
+      NODE_CONTEXT_ALLOWANCE + (toneRule?.length ?? 0) + (example?.length ?? 0))
+      .map(batch => batch.map(item => entries.find(entry => entry.id === item.id)));
+    report.batches = copy ? 0 : batches.length;
+    if (copy) report.warning = "--copy writes originals unchanged; readability editing and any tone are NOT applied";
+    const candidates = new Map();
+    for (const batch of batches) {
+      const articles = Object.fromEntries(batch.map(entry => [entry.id, entry.article]));
+      const results = copy ? Object.fromEntries(batch.map(entry => [entry.id, { next: entry.article, plan: entry.originalPlan }]))
+        : await call(batch, articles, "polish");
+      for (const entry of batch) {
+        let candidate = results[entry.id];
+        const initialError = candidate.error;
+        const warningsBefore = candidate.next ? longSentences(candidate.next) : [];
+        let attempts = copy ? 0 : 1;
+        let repairError;
+        if (!copy && candidate.error) {
+          const repaired = (await call([entry], { [entry.id]: entry.article }, "repair",
+            `修正這篇未通過的結構驗證：${candidate.error}。保留完整內容，使用相同的語氣與編輯規則。`))[entry.id];
+          attempts++;
+          if (repaired.next) candidate = repaired;
+          else repairError = repaired.error;
+        }
+        if (!candidate.next) {
+          const failed = { id: entry.id, status: "failed", attempts, error: repairError ?? candidate.error };
+          report.steps.push(failed);
+          report.failed.push(failed);
           continue;
         }
-        const before = readFileSync(jobFiles(root, { subject, node: nodeId, step: entry.id }).polish, "utf8");
-        if (next !== before) {
-          writeHumanized({ root, subject, node: nodeId, entry, article: next });
-          step.humanized = true;
-          step.changed = true;
-        }
+        const warnings = longSentences(candidate.next);
+        const row = { id: entry.id, status: copy ? "copied" : "polished", changed: candidate.next !== entry.article,
+          planChanged: JSON.stringify(candidate.plan) !== JSON.stringify(entry.originalPlan), attempts,
+          warnings, warningsBefore, ...(copy && toneRule ? { toneSkipped: true } : {}),
+          ...(initialError ? { rescued: true, initialError } : {}), ...(repairError ? { repairError } : {}),
+          ...(candidate.planError ? { planError: candidate.planError } : {}),
+          article: relative(root, jobFiles(root, { subject, node: nodeId, step: entry.id }).polish) };
+        report.steps.push(row);
+        candidates.set(entry.id, candidate);
+        save(`output/${entry.id}.md`, candidate.next);
+        save(`output/${entry.id}.plan.json`, planForDisk(candidate.plan));
       }
     }
+    // Do not replace any publishable candidate or plan when one step is damaged.
+    if (!report.failed.length) {
+      for (const entry of entries) {
+        const candidate = candidates.get(entry.id);
+        const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
+        writeFileSync(files.polish, candidate.next);
+        if (!copy) writeFileSync(files.plan, `${JSON.stringify(planForDisk(candidate.plan), null, 2)}\n`);
+        if (candidate.next !== entry.article) rmSync(join(root, "learn", subject, "nodes", nodeId, `${entry.id}.quiz.json`), { force: true });
+        const title = writeTitle({ root, subject, node: nodeId, step: entry.id });
+        const row = report.steps.find(step => step.id === entry.id);
+        row.plan = relative(root, files.plan);
+        if (title.status === "failed") {
+          row.titleError = title.error;
+          report.failed.push({ id: entry.id, status: "failed", error: title.error });
+        } else row.title = title.title;
+      }
+    }
+    if (compareHumanize && !copy && !report.failed.length) {
+      const pass = await applyHumanizePass({ root, subject, node, entries, toneRule, instruction,
+        fetchImpl, maxChars, log, traceRoot: runDir });
+      report.comparison = { skippedReason: pass.skippedReason, steps: [] };
+      for (const { entry, next, error } of pass.steps) {
+        if (next) save(`comparison/${entry.id}.md`, next);
+        report.comparison.steps.push({ id: entry.id, error, warnings: next ? longSentences(next) : null,
+          article: next ? relative(root, join(runDir, "comparison", `${entry.id}.md`)) : null });
+      }
+    }
+  } catch (error) {
+    report.failed.push({ status: "failed", error: error.message });
   }
-
+  report.status = report.failed.length ? "failed" : "completed";
+  report.textRequests = readdirSync(runDir, { withFileTypes: true }).filter(entry => entry.isDirectory())
+    .reduce((count, entry) => count + (readJson(join(runDir, entry.name, "manifest.json"))?.textRequests ?? 0), 0);
+  save("report.json", report);
+  state(report.status);
   return report;
 }
 

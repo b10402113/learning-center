@@ -141,3 +141,25 @@ test("publish accepts a polish.md whose fence carries a derived comment", async 
   const report = await publishArticles({ root, subject: "test", node: "n1" });
   assert.equal(report.steps[0].status, "published");
 });
+
+test("failed or interrupted node polish blocks publish even with force and stale candidates", async (t) => {
+  const root = publishFixture(t);
+  const target = join(root, "learn/test/nodes/n1/s1.md");
+  const before = readFileSync(target, "utf8");
+  for (const status of ["running", "failed"]) {
+    write(root, "learn/test/output/n1/polish-state.json", JSON.stringify({ status, run: "trace" }));
+    const report = await publishArticles({ root, subject: "test", node: "n1", force: true });
+    assert.equal(report.verify.pass, false);
+    assert.equal(report.steps[0].status, "failed");
+    assert.equal(readFileSync(target, "utf8"), before);
+    assert.ok(existsSync(join(root, "learn/test/nodes/n1/s1-assets/image-1.webp")));
+  }
+});
+
+test("an unreadable polish-state marker blocks publishing", async (t) => {
+  const root = publishFixture(t);
+  write(root, "learn/test/output/n1/polish-state.json", "{truncated");
+  const report = await publishArticles({ root, subject: "test", node: "n1", force: true });
+  assert.equal(report.verify.pass, false);
+  assert.match(readFileSync(join(root, "learn/test/nodes/n1/s1.md"), "utf8"), /Old body/);
+});

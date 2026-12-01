@@ -188,53 +188,81 @@ export async function polishArticle(args, root = process.cwd(), injected = {}) {
     await save('manifest.json', manifest);
   }
 
+  const traceDir = args.traceDir ? path.resolve(args.traceDir) : out;
+  if (traceDir) await fs.mkdir(traceDir, { recursive: true });
+  const trace = async (name, value) => {
+    if (!traceDir) return;
+    const serialized = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    await fs.writeFile(path.join(traceDir, name), serialized.split(apiKey).join('[redacted]'));
+  };
+  const request = { model, temperature, messages: [
+    { role: 'system', content: system },
+    { role: 'user', content: args.articleText }
+  ] };
+  await trace('request.json', request);
+  await trace('manifest.json', manifest);
   let polished;
   try {
     polished = await withRetry(async () => {
       manifest.textRequests++;
-      const response = await fetchImpl(apiUrl(baseUrl), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model,
-          temperature,
-          messages: [
-            { role: 'system', content: system },
-            { role: 'user', content: args.articleText }
-          ]
-        }),
-        signal: AbortSignal.timeout(timeoutMs)
-      });
-
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        const apiError = body?.error;
-        const error = new Error(`API 回應 ${response.status}`
-          + (apiError?.message ? `：${apiError.message}` : ''));
-        error.status = response.status;
-        if (apiError?.code) error.code = apiError.code;
+      const attempt = manifest.textRequests;
+      await trace('manifest.json', manifest);
+      await trace(`attempt-${attempt}.request.json`, request);
+      let response;
+      let body;
+      try {
+        response = await fetchImpl(apiUrl(baseUrl), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify(request),
+          signal: AbortSignal.timeout(timeoutMs)
+        });
+        if (typeof response.text === 'function') {
+          const raw = await response.text();
+          await trace(`attempt-${attempt}.response.txt`, raw);
+          try { body = JSON.parse(raw); } catch { body = null; }
+        } else {
+          body = await response.json().catch(() => null);
+          await trace(`attempt-${attempt}.response.json`, body);
+        }
+        await trace(`attempt-${attempt}.status.json`, { status: response.status, ok: response.ok });
+        if (!response.ok) {
+          const apiError = body?.error;
+          const error = new Error(`API 回應 ${response.status}` + (apiError?.message ? `：${apiError.message}` : ''));
+          error.status = response.status;
+          if (apiError?.code) error.code = apiError.code;
+          throw error;
+        }
+      } catch (error) {
+        await trace(`attempt-${attempt}.error.json`, { message: redact(error?.message ?? error, [apiKey]), status: error?.status ?? null });
         throw error;
       }
-      const apiError = responseError(body);
-      if (apiError) throw apiError;
-      const text = responseText(body);
-      if (!text) throw new Error('模型回應為空或格式無法解析');
-      manifest.usage = body?.usage ?? body?.data?.usage ?? null;
-      manifest.responseId = body?.id ?? body?.data?.id ?? null;
-      return clean(text);
+      try {
+        const apiError = responseError(body);
+        if (apiError) throw apiError;
+        const text = responseText(body);
+        if (!text) throw new Error('模型回應為空或格式無法解析');
+        manifest.usage = body?.usage ?? body?.data?.usage ?? null;
+        manifest.responseId = body?.id ?? body?.data?.id ?? null;
+        return clean(text);
+      } catch (error) {
+        await trace(`attempt-${attempt}.error.json`, { message: redact(error?.message ?? error, [apiKey]), status: error?.status ?? null });
+        throw error;
+      }
     });
     manifest.status = 'completed';
   } catch (error) {
     manifest.status = 'failed';
     manifest.error = redact(error?.message ?? error, [apiKey]);
+    manifest.finishedAt = new Date().toISOString();
+    await trace('manifest.json', manifest);
     if (out) await save('manifest.json', manifest);
     throw error;
   }
 
   manifest.finishedAt = new Date().toISOString();
+  await trace('output.md', `${polished}\n`);
+  await trace('manifest.json', manifest);
   let article = null;
   if (out) {
     await save('polished.md', `${polished}\n`);

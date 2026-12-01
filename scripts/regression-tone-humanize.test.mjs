@@ -187,13 +187,13 @@ function twoPassFetch({ pass1 = (text) => text, pass2 = (text) => text } = {}) {
   return { fetch, calls };
 }
 
-test("a fresh node publishes with a tone and the default two-pass humanize", async (t) => {
+test("a fresh node publishes with a tone and the default single-pass polish", async (t) => {
   const root = fixture(t);
 
   const prepared = prepareCli(root, ["--tone", "gary-chen"]);
   assert.equal(prepared.status, "prepared");
   assert.equal(prepared.tone, "gary-chen");
-  assert.equal(prepared.humanize, true);
+  assert.equal(prepared.humanize, false);
   assert.match(read(root, "learn/test/nodes/n1.md"), /^tone: gary-chen$/m);
 
   simulatePublisher(root);
@@ -202,14 +202,14 @@ test("a fresh node publishes with a tone and the default two-pass humanize", asy
     pass2: (text) => text.replace("不順的", "順暢的"),
   });
   const polish = await runPolishNode({ root, subject: "test", node: "n1", fetchImpl: fetch });
-  assert.deepEqual(calls.map((call) => call.pass), [1, 2]);
+  assert.deepEqual(calls.map((call) => call.pass), [1]);
   assert.equal(polish.steps[0].status, "polished");
-  assert.equal(polish.steps[0].humanized, true);
+  assert.equal(polish.passes, 1);
   assert.match(polish.steps[0].article, /polish\.md$/);
 
   const published = await publishArticles({ root, subject: "test", node: "n1" });
   assert.equal(published.steps[0].status, "published");
-  assert.match(read(root, "learn/test/nodes/n1/s1.md"), /順暢的文字/);
+  assert.match(read(root, "learn/test/nodes/n1/s1.md"), /不順的文字/);
   assert.match(read(root, "learn/test/nodes/n1/s1.md"), /<!--image:1-->/);
 
   const verify = runChecks({ root, subject: "test" });
@@ -221,7 +221,7 @@ test("--no-humanize publishes pass-1 prose only", async (t) => {
 
   const prepared = prepareCli(root, ["--no-humanize"]);
   assert.equal(prepared.humanize, false);
-  assert.match(read(root, "learn/test/nodes/n1.md"), /^humanize: false$/m);
+  assert.doesNotMatch(read(root, "learn/test/nodes/n1.md"), /^humanize:/m);
 
   simulatePublisher(root);
   const { fetch, calls } = twoPassFetch({

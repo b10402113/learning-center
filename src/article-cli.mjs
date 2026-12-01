@@ -73,11 +73,10 @@ prepare  writes one material bundle per missing step and lists the publisher job
          voice; --tone none clears it and omitting it keeps the current value. A
          written node is skipped unless --force; a partly written node whose tone
          changes regenerates every step so one node never mixes two voices.
-         --no-humanize writes humanize: false (the node polish skips pass 2) and
-         --humanize removes it (pass 2 runs again); omitting both keeps the value.
-         A partly written node whose humanize setting changes also regenerates.
-         --skip-polish copies the original untouched, so neither tone nor
-         humanize is applied.
+         --humanize and --no-humanize are deprecated compatibility flags.
+         Both keep the single-pass flow and leave existing node metadata intact.
+         --skip-polish copies the original untouched, so readability and tone
+         editing are skipped.
    compose  reads the publisher's curated material.json (sources with type and text)
          and calls the text model once to write output/<node>/<step>/original.md — no
          image markers. The model chooses the H1 from the step's purpose; no title is
@@ -114,7 +113,6 @@ function prepareArticles({
 }) {
   const node = readNode(root, subject, nodeId);
   const desiredTone = tone === undefined ? undefined : !tone || String(tone).trim().toLowerCase() === "none" ? null : resolveToneName(root, tone);
-  const desiredHumanize = humanize === undefined ? undefined : humanize === true;
   const statuses = (node.steps ?? []).map((entry) => {
     const file = join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`);
     const written = existsSync(file) && hasArticleBody(readFileSync(file, "utf8"));
@@ -129,8 +127,6 @@ function prepareArticles({
     anyStepsWritten,
     currentTone: node.tone ?? null,
     desiredTone,
-    currentHumanize: node.humanize !== false,
-    desiredHumanize,
     force,
   });
 
@@ -164,19 +160,13 @@ function prepareArticles({
   // one node never mixes voices. A single --step run can never do that, so
   // refuse it rather than leave a stale voice on the siblings.
   if (step && plan.action === "regenerate") {
-    const what =
-      plan.reason === "settings-changed"
-        ? "tone or humanize"
-        : plan.reason === "humanize-changed"
-          ? "humanize setting"
-          : "tone";
     throw new Error(
-      `changing the ${what} of a node that already has prose regenerates every step; run prepare for the whole node, not --step ${step}`,
+      `changing the tone of a node that already has prose regenerates every step; run prepare for the whole node, not --step ${step}`,
     );
   }
   const regenerate = plan.action === "regenerate";
   if (desiredTone !== undefined) setNodeField(root, subject, nodeId, "tone", plan.tone);
-  if (desiredHumanize !== undefined) setNodeField(root, subject, nodeId, "humanize", plan.humanize ? null : false);
+
   if (regenerate) {
     for (const { entry } of statuses) {
       writeFileSync(join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`), "");
@@ -579,9 +569,7 @@ async function main() {
       tone: { type: "string" },
       humanize: { type: "boolean", default: undefined },
       "no-humanize": { type: "boolean", default: undefined },
-      // The old pipeline had a separate Humanize phase and a flag to skip it.
-      // Humanize is now pass 2 of the node polish, so the flag is gone; parse it
-      // only to fail fast with a pointer to the replacement.
+      // Parse the removed flag only to return a useful migration error.
       "skip-humanize": { type: "boolean", default: false },
       root: { type: "string" },
       help: { type: "boolean", default: false },
@@ -594,12 +582,10 @@ async function main() {
     console.log(usage);
     return;
   }
-  // The old pipeline had a separate Humanize phase and a flag to skip it.
-  // Humanize is now pass 2 of the node polish, so the flag is gone; fail fast
-  // with a pointer to the replacement rather than silently ignoring it.
+  // The integrated single-pass editor no longer needs a skip-humanize flag.
   if (values["skip-humanize"]) {
     throw new Error(
-      `--skip-humanize was removed when the Humanize phase became pass 2 of the node polish; use --no-humanize to turn pass 2 off\n\n${usage}`,
+      `--skip-humanize was removed; polish now uses one editing pass by default\n\n${usage}`,
     );
   }
   if (!mode) {
@@ -610,6 +596,9 @@ async function main() {
     throw new Error(`unknown mode: ${mode}\n\n${usage}`);
   }
   requireSubjectNode(values);
+  if (values.humanize !== undefined || values["no-humanize"] !== undefined) {
+    console.error("warning: --humanize/--no-humanize are deprecated; polish uses one integrated editing pass");
+  }
 
   const root = resolve(values.root || process.cwd());
   loadEnv(root);
@@ -633,11 +622,6 @@ async function main() {
     if (willCopy && report.tone) {
       console.error(
         `warning: --skip-polish copies each original unchanged, so the "${report.tone}" tone is NOT applied; run polish without --skip-polish to use it`,
-      );
-    }
-    if (willCopy && report.humanize) {
-      console.error(
-        "warning: --skip-polish copies each original unchanged, so the humanize pass is NOT applied; run polish without --skip-polish to use it",
       );
     }
     return;

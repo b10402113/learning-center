@@ -1,13 +1,13 @@
 ---
 name: batch-nodes
-description: Batch-create a subject's node step plans, write their step articles (polish + humanize passes), render their figures, and generate step quizzes, via parallel subagents. Use when the learner wants to build or resume many nodes in one run.
+description: Batch-create a subject's node step plans, write their step articles (single-pass polish), render their figures, and generate step quizzes, via parallel subagents. Use when the learner wants to build or resume many nodes in one run.
 disable-model-invocation: true
 argument-hint: "/batch-nodes <subject> [tier<N> | node-id ...] [-max-subagents N] [-article-per-node] [-nodes-only] [-skip-article] [-skip-polish] [-no-humanize] [-skip-images] [-skip-quiz] [-tone <slug|alias|none>] [-force]"
 ---
 
 Invoke as `/batch-nodes <subject> [scope] [flags]`.
 
-Run the normal pipeline — `/nodes` → `/article` (two polish passes) → `/generate-images` → `/quiz-gen` — over many nodes in four phases. Each phase hands out work to parallel subagents where it has any, waits for the batch, records every outcome, and moves on. It does not invent a second content pipeline: the Nodes subagent follows `/nodes`, the Article phase dispatches `publisher` subagents and runs the `/article` CLI (whose node polish runs pass 1 polish and pass 2 humanize in one command), the Generate phase runs the `/generate-images` render CLI, and the Quiz phase dispatches `quiz-agent` subagents and runs `/quiz-gen`'s CLI.
+Run the normal pipeline — `/nodes` → `/article` (single-pass polish) → `/generate-images` → `/quiz-gen` — over many nodes in four phases. Each phase hands out work to parallel subagents where it has any, waits for the batch, records every outcome, and moves on. It does not invent a second content pipeline: the Nodes subagent follows `/nodes`, the Article phase dispatches `publisher` subagents and runs the `/article` CLI (whose node polish performs single-pass polish with conditional targeted repairs), the Generate phase runs the `/generate-images` render CLI, and the Quiz phase dispatches `quiz-agent` subagents and runs `/quiz-gen`'s CLI.
 
 **Invocation modes:**
 
@@ -18,8 +18,8 @@ Run the normal pipeline — `/nodes` → `/article` (two polish passes) → `/ge
 - `-article-per-node` — Article dispatches one `publisher` per node instead of one per step, so that subagent writes the node's ready steps in order and `max-subagents` caps nodes in flight rather than steps.
 - `-nodes-only` — run the Nodes phase and stop.
 - `-skip-article` — skip Article. Generate and Quiz still run against whatever is already on disk.
- - `-skip-polish` — the publisher curates the material and writes the plan; `compose` still writes the original, but Article's node polish runs as `polish-article.mjs node --copy`, which copies each original to `polish.md` unchanged and keeps the plan as written. No text-model call is made for polish or humanize, so both passes are skipped; the run warns when a tone is set or humanize is on.
-- `-no-humanize` — pass `--no-humanize` to every node's `prepare`, so a new or regenerated node sets `humanize: false` and its node polish runs only pass 1. `-skip-humanize` is removed; reject it and point the caller at `-no-humanize`.
+- `-skip-polish` — pass `--skip-polish` to prepare, so node polish uses `--copy`. Compose still calls the text model; editing is skipped, and readability/tone warnings must be reported.
+- `-no-humanize` — deprecated compatibility no-op. Normal node polish is one integrated editing pass. `-skip-humanize` is removed.
 - `-skip-images` — skip Generate: no image plan is rendered and no image-API spend happens. Article still writes the plan and markers; a later `/generate-images` renders them.
 - `-skip-quiz` — skip Quiz.
 - `-tone <slug|alias|none>` — pass the same `--tone` to each node's `prepare` so new (or regenerated) nodes speak in that author's voice. See step 3a for how a node is classified `skipped` / `regenerated` / `failed`.
@@ -27,16 +27,16 @@ Run the normal pipeline — `/nodes` → `/article` (two polish passes) → `/ge
 
 `-no-images` is removed. If someone passes it, stop and report: use `-skip-images` to skip figure rendering, or `-force` to repaint figures that already exist.
 
-`-skip-humanize` is removed. If someone passes it, stop and report: use `-no-humanize` to turn pass 2 off.
+`-skip-humanize` is removed. Explain that normal node polish now uses one integrated editing pass.
 
 **State decides the work.** Rerunning the command resumes instead of redoing:
 
 | State | Nodes | Article | Generate | Quiz |
 | --- | --- | --- | --- | --- |
-| `status: draft`, or `steps: []` | build the plan | write every new step (2 passes) | after Article | after articles exist |
+| `status: draft`, or `steps: []` | build the plan | write every new step (one editing pass) | after Article | after articles exist |
 | plan exists, some step is missing or H1-only | skip | write only the missing steps | render the new markers | after articles exist |
 | every step has a body, no plan | skip | skip (existing article) | skip (`no-plan`) | can run |
-| step has `original.md` but no `polish.md` | skip | dispatch, then node polish (2 passes) | after Article | after articles exist |
+| step has `original.md` but no `polish.md` | skip | dispatch, then node polish (one editing pass) | after Article | after articles exist |
 | step has `polish.md` already | skip | skip (unless `-force`) | after Article | can run |
 | step has a plan and markers | skip | skip | render or reuse | can run |
 | step has a plan and image lines, no markers | skip | skip | `already-rendered` | can run |
@@ -47,7 +47,7 @@ A Generate failure is never a Quiz blocker: after three failed render attempts t
 
 Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<subject>/digests/` exist. Gate each enabled phase before it dispatches work, name anything missing, and stop without dispatching:
 
-- **Article** — root `node_modules`, an initialized `article-agent/` with its own dependencies, and `TEXT_API_KEY` (or `OPENAI_API_KEY`) in the root `.env`, plus the humanizer guide at `.opencode/skills/zh-tw-humanizer/SKILL.md` (without it Article still publishes pass-1 prose and reports `humanizeSkippedReason`). `-skip-polish` calls no text model, so it needs no key.
+- **Article** — root `node_modules`, initialized `article-agent/` dependencies, and root text API configuration. `-skip-polish` skips editing only; compose still needs its text model.
 - **Generate** — `IMAGE_API_KEY` (or `EVOLINK_API_KEY`) in the root `.env`.
 - **Quiz** — `course-app`'s npm dependencies, so it can rebuild viewer data.
 - **Nodes** needs no additional key.
@@ -71,10 +71,10 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
    **3a. Prepare.** Run one CLI call per node, without `--force` unless the flag was given:
 
    ```bash
-   node src/article-cli.mjs prepare --subject <subject> --node <node> [--force] [--skip-polish] [--tone <slug|alias|none>] [--no-humanize]
+   node src/article-cli.mjs prepare --subject <subject> --node <node> [--force] [--skip-polish] [--tone <slug|alias|none>]
    ```
 
-   Add `--skip-polish` when the run was invoked with it; its `polishNodeCommand` then carries `--copy`. Add `--tone <value>` only when the run was invoked with `-tone`. Add `--no-humanize` when the run was invoked with `-no-humanize`. When `--copy` is present, prepare prints a stderr warning that the tone and/or humanize pass are NOT applied — surface it in the report.
+   Add `--skip-polish` only when requested, making `polishNodeCommand` carry `--copy`. Add `--tone <value>` only when requested. Legacy `-no-humanize` is a deprecated no-op. Surface copy-mode warnings about readability and tone.
 
    Read the JSON. The top level `status` classifies the node and decides its queue membership:
 
@@ -83,7 +83,7 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
    - `regenerated` — `-force`, or a partly written node whose `-tone` changed (prepare already emptied every step so one node never mixes voices); every step is in `steps[]`.
    - A non-zero exit (unknown tone, alias collision, missing tone section, bad source range) is a `failed` node; record the error, drop it from the rest of Article, Generate, and Quiz, and continue with the next node.
 
-   `steps[]` is the work: each entry carries `id`, `purpose`, `material`, `original`, `polish`, `plan`, `composeCommand`, and `markCommand`. There is no `title`; the compose model chooses the H1. The top level also carries `polishNodeCommand`, `tone` (the applied slug, or `null`), and `humanize` (whether pass 2 will run). `skipped[]` means the step already has a body; keep it out of the publisher batch.
+   `steps[]` is the work: each entry carries `id`, `purpose`, `material`, `original`, `polish`, `plan`, `composeCommand`, and `markCommand`. There is no `title`; the compose model chooses the H1. The top level also carries `polishNodeCommand`, applied `tone`, and compatibility `humanize: false` (no automatic second call). Keep `skipped[]` out of the publisher batch.
 
    **3b. Dispatch publishers.** Batch the prepared nodes in roadmap order by `max-subagents` and run the batches sequentially. By default one dispatch is one step: one `task` call per ready step in a single message, `subagent_type: publisher`, the [Publisher-prompt](#publisher-prompt) filled in for that step. With `-article-per-node` one dispatch is one node: one `task` call per node carrying that node's ready steps in order. Give a dispatch only the steps it owns — never another node's article, plan, or source material. Inside a dispatch each step curates its material, runs `composeCommand` to write the original, reads it to write the plan, and runs `markCommand` to insert the markers. It never polishes. Wait for every call and record `completed` or `failed`.
 
@@ -93,9 +93,9 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
    node scripts/polish-article.mjs node --subject <subject> --node <node> [--copy]
    ```
 
-   It runs both polish passes in one command. **Pass 1** sends every prepared step's original and image plan to the text model once, so the steps share terminology, drop repeated definitions and hand off to each other, then writes each `polish.md` and plan and copies the H1 back into the node; a step whose reply fails validation is rescued with a single-step polish (up to two attempts) and otherwise copied through unchanged (`fallback: true`). **Pass 2** (unless the node sets `humanize: false`) reads `.opencode/skills/zh-tw-humanizer/SKILL.md` and rewrites the pass-1 articles in the embedded mode for a technical/teaching doc at light intensity, using the node's tone (if any) as voice calibration; it never touches the plan, rescues a failed step once, and keeps the pass-1 prose with `humanizeFallback: true` if the rescue also fails. Steps that already have a `polish.md` are skipped unless `-force` was given. Only the steps this run prepared are edited; already published neighbours are read-only context. Record `polished`, `copied`, `rescued`, `fallback`, `humanized`, `humanizeFallback`, and any error per step. A node whose polish reports a failed step is marked failed, keeps the successful files, and is dropped from Generate and Quiz.
+   It performs single-pass polish. Read `docs/reference/node-polish.md` for shared rules: one editing call per batch, at most one repair per structurally damaged step using the same prompt/tone/example, retained full run records, and warnings for long sentences (no extra rewrite). Structural failure blocks the whole node before publish, Generate and Quiz. Record `run`, `textRequests`, attempts, warnings and errors. Existing candidates skip unless forced; published neighbours remain read-only. Never enable experimental `--compare-humanize` in normal batch generation.
 
-   **3d. Publish.** After the node polish finishes, publish each node that has at least one prepared step, in roadmap order:
+   **3d. Publish.** Only after all publishers succeed and node polish has no failures, publish each node with prepared steps in roadmap order:
 
    ```bash
    node src/article-cli.mjs publish --subject <subject> --node <node> [--force]
@@ -151,7 +151,7 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
 6. **Report.** Summarise per phase:
 
    - **Nodes** — planned / skipped / failed, with step counts and errors.
-   - **Article** — per node its prepare classification (`skipped` / `prepared` / `regenerated` / failed with error), applied `tone`, and whether humanize is on, then published steps, skipped steps, markers written, node-polish outcome per node (pass 1 polished / copied / rescued / fallback; pass 2 humanized / humanizeFallback / skipped), failed nodes, verify results. When `-skip-polish` was given, state explicitly that the tone and/or humanize pass were not applied.
+   - **Article** — prepare status, tone, published/skipped/failed steps, markers, node-polish run path, actual text requests, repairs, remaining sentence warnings and verify results. With `-skip-polish`, report that readability and tone editing were skipped.
    - **Generate** — rendered / already-rendered / no-plan / no-article / no-markers / failed / `skipped-after-retries`, image counts, reused counts, attempts used, verify results.
    - **Quiz** — written sidecars, skipped steps with reasons, failed steps with validation errors, verify results, and the `course-app` data result. State explicitly that Generate failures did not block this phase.
 
@@ -160,7 +160,7 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
 Completion, for every phase that ran:
 
 - **Nodes** — every node that needed a plan was dispatched to a Nodes subagent, reached `planned`, and verifies clean.
-- **Article** — every step that needed an article was prepared and dispatched to a publisher (its own by default, its node's with `-article-per-node`), and either published with a formal plan and matching markers or reported failed; every node that prepared at least one step also ran its `polishNodeCommand`, so each prepared step has a `polish.md` from pass 1 (polished, rescued, or copied through) and, when humanize is on, pass 2 either humanized it or fell back to the pass-1 prose with `humanizeFallback: true`; every pass kept the H1, code, provenance, markers, image lines, quiz blocks, and links, and never changed the plan; every published node passes `node scripts/verify.mjs --node <subject>/<node>`.
+- **Article** — each prepared step was dispatched, composed and marked, then passed single-pass polish (or explicit copy mode) before publication. No unrepaired structural failures were published; full debug histories and sentence warnings are reported. H1, protected code/provenance, formulas, figures and links survived; every published node passes verify.
 - **Generate** — every marker-backed step was retried up to three attempts and then either has its `image-N.webp` files with its markers replaced by uncaptioned image lines, or is recorded as `skipped-after-retries` with its last error and left for repair; rerun without `-force` reports `already-rendered` or reuses images.
 - **Quiz** — every node whose steps have articles reached the Quiz phase regardless of its images; every step that needed a sidecar was covered by its node's quiz-agent and either has a validated sidecar or a recorded failure; `course-app` data was regenerated when any sidecar was written.
 

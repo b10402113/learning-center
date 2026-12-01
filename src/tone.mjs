@@ -181,43 +181,19 @@ export function loadToneRule(root, slug) {
  * bodies are left for publish), so its action stays `prepare`/`force` and the
  * caller re-composes rather than blanking articles.
  *
- * desiredTone is undefined when the caller passed no --tone, null for
- * `--tone none`, and a slug otherwise. desiredHumanize is undefined when the
- * caller passed neither flag and a boolean otherwise; an absent `humanize:` key
- * means enabled, so `currentHumanize` defaults to true.
+ * desiredTone is undefined when omitted, null for --tone none, or a slug.
+ * Legacy humanize settings are ignored: natural prose is part of one polish.
  */
-export function planNodeApply({
-  hasSteps,
-  allStepsWritten,
-  anyStepsWritten = false,
-  currentTone = null,
-  desiredTone,
-  currentHumanize = true,
-  desiredHumanize,
-  force = false,
-}) {
+export function planNodeApply({ hasSteps, allStepsWritten, anyStepsWritten = false,
+  currentTone = null, desiredTone, force = false }) {
   const tone = currentTone || null;
-  const humanize = currentHumanize !== false;
   const targetTone = desiredTone === undefined ? tone : desiredTone || null;
-  const targetHumanize = desiredHumanize === undefined ? humanize : desiredHumanize !== false;
-  const toneChanged = desiredTone !== undefined && targetTone !== tone;
-  const humanizeChanged = desiredHumanize !== undefined && targetHumanize !== humanize;
-  if (allStepsWritten && !force) {
-    return { action: "skip", reason: "written", tone, humanize };
+  const humanize = false; // Compatibility field: no automatic second pass.
+  if (allStepsWritten && !force) return { action: "skip", reason: "written", tone, humanize };
+  if (hasSteps && anyStepsWritten && desiredTone !== undefined && targetTone !== tone) {
+    return { action: "regenerate", reason: "tone-changed", tone: targetTone, humanize };
   }
-  // Changing the voice or the humanize pass of a node that already has prose
-  // forces a full rebuild, even under --step: one node must never mix settings.
-  if (hasSteps && anyStepsWritten && (toneChanged || humanizeChanged)) {
-    const reason = toneChanged && humanizeChanged ? "settings-changed" : toneChanged ? "tone-changed" : "humanize-changed";
-    return { action: "regenerate", reason, tone: targetTone, humanize: targetHumanize };
-  }
-  if (force) return { action: "prepare", reason: "force", tone: targetTone, humanize: targetHumanize };
-  return {
-    action: "prepare",
-    reason: hasSteps ? "missing-steps" : "empty",
-    tone: targetTone,
-    humanize: targetHumanize,
-  };
+  return { action: "prepare", reason: force ? "force" : hasSteps ? "missing-steps" : "empty", tone: targetTone, humanize };
 }
 
 function splitFrontmatter(text) {

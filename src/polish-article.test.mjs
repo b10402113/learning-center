@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -612,7 +612,7 @@ function nodeFetch({ transformArticle = (text) => text, transformPlan = (items) 
     }
     const stepRe = /<<<STEP: (.+?)>>>\s*\n([\s\S]*?)\n\s*<<<END-STEP>>>/g;
     while ((match = stepRe.exec(user))) {
-      if (drop.includes(match[1])) continue;
+      if (drop.includes(match[1]) && calls.length === 1) continue;
       out.push(`<<<STEP: ${match[1]}>>>\n${transformArticle(match[2], match[1])}\n<<<END-STEP>>>`);
     }
     const content = out.length > 0 ? out.join("\n\n") : transformArticle(user);
@@ -727,26 +727,18 @@ test("node polish rescues a single step when the batch reply drops it", async ()
   assert.equal(readFileSync(polishPath(root, "b"), "utf8").includes("不順的文字"), true);
 });
 
-test("node polish copies the original through when the batch and the rescue both fail", async () => {
+test("node polish blocks the whole node if structural rescue fails", async () => {
   const root = nodeFixture();
-  const { fetch } = nodeFetch({
-    drop: ["b"],
-    transformArticle: (text, id) => {
-      if (id === undefined) throw new Error("model unavailable");
-      return text;
-    },
-  });
-
+  const { fetch } = nodeFetch({ drop: ["b"], transformArticle: (text, id) => {
+    if (id === "b") throw new Error("model unavailable");
+    return text;
+  } });
   const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  const copied = report.steps.find((step) => step.id === "b");
-  assert.equal(copied.status, "copied");
-  assert.equal(copied.fallback, true);
-  assert.match(copied.error, /model unavailable/);
-  assert.equal(
-    readFileSync(polishPath(root, "b"), "utf8"),
-    readFileSync(join(root, "learn/demo/output/gamma/b/original.md"), "utf8"),
-  );
+  assert.equal(report.status, "failed");
+  assert.equal(report.failed[0].id, "b");
+  assert.equal(existsSync(polishPath(root, "a")), false);
+  assert.equal(existsSync(polishPath(root, "b")), false);
+  assert.equal(JSON.parse(readFileSync(join(root, "learn/demo/output/gamma/polish-state.json"))).status, "failed");
 });
 
 test("node polish --copy writes polish.md unchanged and calls no model", async () => {
@@ -932,169 +924,125 @@ function twoPassFetch({ pass1 = (text) => text, pass2 = (text) => text, pass2Dro
   return { fetch, calls };
 }
 
-test("node polish runs humanize as pass 2 by default and publishes the pass-2 prose", async () => {
+test("node polish defaults to one call, preserving complete request and validation records", async () => {
   const root = nodeFixture();
   humanizerGuideStub(root);
-  const { fetch, calls } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (text) => text.replace("不順的", "順暢的"),
-  });
-
+  const { fetch, calls } = twoPassFetch({ pass1: text => text.replace("奇怪的", "不順的") });
   const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  assert.equal(report.humanize, true);
-  assert.deepEqual(calls.map((call) => call.pass), [1, 2]);
-  assert.ok(calls[1].system.includes("stub humanizer guide"));
-  assert.ok(report.steps.every((step) => step.status === "polished" && step.humanized === true));
-  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /順暢的文字/);
-});
-
-test("a node with humanize: false runs only pass 1", async () => {
-  const root = nodeFixture({ humanize: false });
-  humanizerGuideStub(root);
-  const { fetch, calls } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (text) => text.replace("不順的", "順暢的"),
-  });
-
-  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
+  assert.equal(report.passes, 1);
+  assert.equal(report.textRequests, 1);
   assert.equal(report.humanize, false);
-  assert.deepEqual(calls.map((call) => call.pass), [1]);
-  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /不順的文字/);
-  assert.doesNotMatch(readFileSync(polishPath(root, "a"), "utf8"), /順暢的文字/);
+  assert.deepEqual(calls.map(c => c.pass), [1]);
+  const run = join(root, report.run);
+  const saved = JSON.parse(readFileSync(join(run, "report.json")));
+  assert.equal(saved.status, "completed");
+  const requests = readdirSync(run).filter(name => name.startsWith("polish-"));
+  const request = JSON.parse(readFileSync(join(run, requests[0], "request.json")));
+  assert.equal(request.messages[1].content, calls[0].user);
+  assert.equal(request.model, "test-model");
+  assert.ok(existsSync(join(run, requests[0], "attempt-1.response.json")));
+  assert.ok(existsSync(join(run, requests[0], "validation.json")));
+  const second = await runPolishNode({ root, subject: "demo", node: "gamma", force: true, fetchImpl: fetch });
+  assert.notEqual(second.run, report.run);
+  assert.ok(existsSync(join(run, "report.json")));
 });
 
-test("pass 2 does not touch the image plan", async () => {
-  const root = nodeFixture();
-  humanizerGuideStub(root);
-  const planPath = join(root, "learn/demo/nodes/gamma/a.plan.json");
-  const before = readFileSync(planPath, "utf8");
-  const { fetch } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (text) => `${text}\n\n新增一句。\n`,
-  });
-
-  await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  assert.equal(readFileSync(planPath, "utf8"), before);
+test("legacy humanize metadata cannot enable a second pass", async () => {
+  for (const humanize of [true, false]) {
+    const root = nodeFixture({ humanize });
+    humanizerGuideStub(root);
+    const { fetch, calls } = twoPassFetch();
+    await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+    assert.equal(calls.length, 1);
+  }
 });
 
-test("pass 2 drops the step quiz when it changes the article", async () => {
-  const root = nodeFixture();
-  humanizerGuideStub(root);
-  const quizPath = join(root, "learn/demo/nodes/gamma/a.quiz.json");
-  const { fetch } = twoPassFetch({
-    pass1: (text) => text,
-    pass2: (text) => text.replace("奇怪的", "順暢的"),
-  });
-
-  await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  assert.equal(existsSync(quizPath), false);
-  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /順暢的文字/);
-});
-
-test("pass 2 rescues a dropped step once, then falls back to the pass-1 prose", async () => {
-  const root = nodeFixture();
-  humanizerGuideStub(root);
-  const { fetch, calls } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (text) => text.replace("不順的", "順暢的"),
-    pass2Drop: ["b"],
-  });
-
-  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  // Pass 2 batch drops b; the single-step rescue rewrites it.
-  const b = report.steps.find((step) => step.id === "b");
-  assert.equal(b.humanized, true);
-  assert.match(readFileSync(polishPath(root, "b"), "utf8"), /順暢的文字/);
-  const pass2Calls = calls.filter((call) => call.pass === 2);
-  assert.equal(pass2Calls.length, 2);
-});
-
-test("pass 2 keeps the pass-1 prose and reports fallback when the rescue also fails", async () => {
-  const root = nodeFixture();
-  humanizerGuideStub(root);
-  const { fetch } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (_text, id) => {
-      if (id === undefined) throw new Error("humanizer unavailable");
-      return _text;
-    },
-    pass2Drop: ["b"],
-  });
-
-  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  const b = report.steps.find((step) => step.id === "b");
-  assert.equal(b.fallback, true);
-  assert.equal(b.humanizeFallback, true);
-  assert.match(b.error, /humanizer unavailable/);
-  // b still keeps its pass-1 (polished) prose, never a half file.
-  assert.match(readFileSync(polishPath(root, "b"), "utf8"), /不順的文字/);
-  assert.doesNotMatch(readFileSync(polishPath(root, "b"), "utf8"), /順暢的文字/);
-});
-
-test("pass 2 preserves the H1, code, markers and links of the pass-1 article", async () => {
-  const root = nodeFixture();
-  humanizerGuideStub(root);
-  const { fetch } = twoPassFetch({
-    pass1: (text) => text,
-    pass2: (text) => text.replace("奇怪的", "順暢的"),
-  });
-
-  await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  const article = readFileSync(polishPath(root, "a"), "utf8");
-  assert.match(article, /^# 第一篇/);
-  assert.match(article, /const a = 1;/);
-  assert.match(article, /<!--image:1-->/);
-  assert.match(article, /\[文件\]\(https:\/\/example\.com\)/);
-});
-
-test("pass 2 reports a skip when the humanizer guide is missing", async () => {
-  const root = nodeFixture();
-  const { fetch, calls } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-  });
-
-  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  assert.match(report.humanizeSkippedReason, /humanizer guide not found/);
-  assert.deepEqual(calls.map((call) => call.pass), [1]);
-});
-
-test("a toned node passes the tone rule to both passes", async () => {
+test("experimental humanize comparison saves separate files without replacing the candidate", async () => {
   const root = nodeFixture({ tone: "gary-chen" });
   humanizerGuideStub(root);
-  const { fetch, calls } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (text) => text.replace("不順的", "順暢的"),
-  });
-
-  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
-
-  assert.equal(report.tone, "gary-chen");
-  const pass2 = calls.find((call) => call.pass === 2);
-  assert.match(pass2.user, /<<<TONE>>>[\s\S]*<<<END-TONE>>>/);
-  assert.match(pass2.user, /人稱與距離/);
-  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /順暢的文字/);
+  const { fetch, calls } = twoPassFetch({ pass1: text => text.replace("奇怪的", "不順的"), pass2: text => text.replace("不順的", "順暢的") });
+  const report = await runPolishNode({ root, subject: "demo", node: "gamma", compareHumanize: true, fetchImpl: fetch });
+  assert.deepEqual(calls.map(c => c.pass), [1, 2]);
+  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /不順的文字/);
+  assert.match(readFileSync(join(root, report.comparison.steps[0].article), "utf8"), /順暢的文字/);
+  assert.match(calls[1].user, /<<<TONE>>>/);
+  assert.ok(readdirSync(join(root, report.run)).some(name => name.startsWith("comparison-request-")));
 });
 
-test("--copy on a default node warns that the humanize pass is not applied", async () => {
+test("long sentences are warnings and never trigger a second editing call", async () => {
+  const root = nodeFixture({ tone: "gary-chen" });
+  write(root, "prompts/examples/gary-chen.md", "先踩煞車，再踩油門。");
+  const long = "長".repeat(31) + "。";
+  for (const step of ["a", "b"]) write(root, `learn/demo/output/gamma/${step}/original.md`, NODE_ARTICLE.replace("這是一段奇怪的文字。", long));
+  const { fetch, calls } = nodeFetch();
+  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].user, /<<<TONE>>>/);
+  assert.ok(report.steps.every(step => step.attempts === 1 && step.warnings.length === 1));
+  assert.equal(report.textRequests, 1);
+  assert.equal(report.status, "completed");
+});
+
+test("legacy image anchors no longer freeze prose, while image markers stay protected", async () => {
   const root = nodeFixture();
-  humanizerGuideStub(root);
-  const { fetch, calls } = twoPassFetch({
-    pass1: () => {
-      throw new Error("copy must not call the model");
-    },
-  });
+  write(root, "learn/demo/nodes/gamma/a.plan.json", JSON.stringify([{ heading: "第一節", prompt: "說明", anchor: "這是一段奇怪的文字。" }]));
+  const { fetch, calls } = nodeFetch({ transformArticle: text => text.replace("奇怪的", "清楚的") });
+  await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+  assert.match(calls[0].user, /這是一段奇怪的文字/);
+  assert.doesNotMatch(calls[0].user, /POLISH_ANCHOR/);
+  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /清楚的文字/);
+  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /<!--image:1-->/);
+  assert.equal(JSON.parse(readFileSync(join(root, "learn/demo/nodes/gamma/a.plan.json")))[0].anchor, undefined);
+});
 
-  const report = await runPolishNode({ root, subject: "demo", node: "gamma", copy: true, fetchImpl: fetch });
+test("malformed existing image plans fail the node and preserve stale candidates", async () => {
+  const root = nodeFixture({ publishedPolish: true });
+  write(root, "learn/demo/nodes/gamma/a.plan.json", "{bad-json");
+  const { fetch } = nodeFetch();
+  const report = await runPolishNode({ root, subject: "demo", node: "gamma", force: true, fetchImpl: fetch });
+  assert.equal(report.status, "failed");
+  assert.equal(report.failed[0].id, "a");
+  assert.match(report.failed[0].error, /JSON/);
+  assert.equal(readFileSync(polishPath(root, "a"), "utf8"), "already polished\n");
+});
 
-  assert.equal(calls.length, 0);
-  assert.match(report.warning, /humanize pass is NOT applied/);
-  assert.ok(report.steps.every((step) => step.humanizeSkipped === true));
+test("a partial rerun cannot clear an unresolved node failure", async () => {
+  const root = nodeFixture();
+  write(root, "learn/demo/output/gamma/polish-state.json", JSON.stringify({ status: "failed", steps: ["a", "b"] }));
+  const { fetch } = nodeFetch();
+  const report = await runPolishNode({ root, subject: "demo", node: "gamma", steps: ["a"], fetchImpl: fetch });
+  assert.equal(report.status, "failed");
+  assert.ok(report.failed.some(step => step.id === "b"));
+  assert.equal(existsSync(polishPath(root, "a")), false);
+});
+
+test("node prompt shows the literal H1 and rejects a duplicated title", async () => {
+  const root = nodeFixture();
+  const { fetch, calls } = nodeFetch({ transformArticle: text => text });
+  await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+  assert.match(calls[0].user, /<<<STEP: a>>>\s*# 第一篇/);
+  assert.throws(() => validatePolishedArticle({ original: NODE_ARTICLE, next: NODE_ARTICLE.replace("# 第一篇", "# 第一篇\n\n# 第一篇") }), /H1 count/);
+});
+
+test("a corrupted interruption marker requires whole-node recovery, including after partial retries", async () => {
+  const root = nodeFixture();
+  write(root, "learn/demo/output/gamma/polish-state.json", "{bad");
+  const { fetch } = nodeFetch();
+  const partial = await runPolishNode({ root, subject: "demo", node: "gamma", steps: ["a"], fetchImpl: fetch });
+  assert.equal(partial.status, "failed");
+  const again = await runPolishNode({ root, subject: "demo", node: "gamma", steps: ["a"], fetchImpl: fetch });
+  assert.equal(again.status, "failed");
+  const whole = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+  assert.equal(whole.status, "completed");
+});
+
+test("dropping a protected inline command is a structural failure", () => {
+  const original = "# Step\n\n執行 `agent.explore`，再執行 `agent.implement`。\n";
+  assert.throws(() => validatePolishedArticle({ original, next: original.replace("`agent.explore`", "探索") }), /inline code/);
+});
+
+
+test("dropping factual numbers is rejected independently of list numbering", () => {
+  const original = "# Step\n\n分析過去 10 次實作與 20 次審查。\n";
+  assert.throws(() => validatePolishedArticle({ original, next: "# Step\n\n分析過去多次執行。\n" }), /factual numbers/);
 });
