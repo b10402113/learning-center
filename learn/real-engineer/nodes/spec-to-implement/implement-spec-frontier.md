@@ -1,47 +1,57 @@
-# 放手讓 AI 寫程式：implement-spec 如何用 worktree 與 merger 平行實作
+# 把 Ticket 當 Task Graph：用 Worktree 與 Merger 平行推進規格實作
 
-讓 AI agent 處理大型功能時，最理想的狀態不是盯著它一行行改程式碼。給定規格與任務清單後，就能放著讓它自己執行，幾個小時後直接回來看成果。
+拿到包含一堆 ticket 的大規格時，很多人直覺就是叫 AI 照著清單從第一張慢慢做到最後一張。這樣做不只奇慢無比，你還得全程坐在螢幕前盯梢（babysit）。但只要換個角度，不要把 ticket 當成排排站的流水帳，而是看成帶有前後相依關係的「任務圖」（task graph），就能用極高的平行度放手讓系統自己跑。
 
-這正是 `implement-spec` 的運作方式。它把整批 tickets 整理成有前後依賴關係的 task graph。接著透過多個獨立的 worktree 與 merger agent，逐步且平行地推進實作。
+這正是 `implement-spec` 技能的核心邏輯。在它的規範裡，實作流程被拆成了分工明確的角色與拓撲結構：
 
-## 第一階段：探索原型與建立基底
+<!-- source: sources/real-engineer/20261116/supplement/cohort-005-project/.agents/skills/implement-spec/SKILL.md#L11-L36 -->
 
-在真正動手寫功能前，系統需要先釐清現有的程式碼狀況。`implement-spec` 會先探索 NOC 原型，仔細檢查所有相關檔案。接著它會產出一份 exploration notes，存成第 0 批次筆記（cohort 0 of 5 notes）。
+```markdown
+The goal is the entire spec implemented on a single **integration branch**, with every ticket resolved the way the issue tracker closes work.
 
-<!--image:1-->
+The tickets are not a list of steps. They are a **task graph** with blocking relationships between them. This means there is always a **frontier** of tickets which are ready to be grabbed.
 
-有了前期理解後，orchestrator 會指派第一個 implementer agent。這個 agent 會在獨立分支上完成第一塊基礎實作並合併，接著再做第二塊。這時所有的推進都在功能分支（例如 `feature/notifications`）上進行。
+Start every subagent with a fresh context window.
 
-## 自我修正：動態排除 worktree 造成的干擾
+Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
 
-在初期推進 tracer bullet（探路彈）時，orchestrator 展現了動態調整的能力。它注意到前一個實作代理人留下的問題：執行測試時，測試工具抓到了 Claude 各個 worktree 資料夾內的測試檔，導致測試數量重複計算，出現偽陽性。
+...
 
-<!--image:2-->
+4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
+   - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
+   - calls the Skill tool with `tdd` to build the ticket;
+   - merges the integration branch tip into its own branch before reporting done
 
-orchestrator 隨即把這個資訊往下傳，要求後續的 agent 修改 Vitest 設定檔（VTest config），把暫存資料夾排除在外。接著，下一個 implementer agent 順利做出乾淨的 tracer bullet，再由專門的 merger agent 將變更併回 `feature/notifications`。
+5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
 
-## 平行推進：五個 ticket 同時動工
+6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
+```
 
-打通核心路徑後，系統便能展開大規模的平行推進。這時 task graph 的前緣（frontier）已經拉開，多個互不衝突的 ticket 可以同時進行。
+整個運作都圍繞著同一條整合分支（integration branch）。在任務圖裡，凡是相依前置作業已滿足、可以直接動工的 ticket，這幾張票就構成了當下的「前線邊界」（frontier）。協調者（orchestrator）會替 frontier 上的每張票各開一個實作 agent（implementer subagent）；每個 agent 都有自己專屬的 git worktree 與分支，在乾淨的 context 裡工作，只透過規格、筆記和 commit 指標（context pointers）來共享必要資訊。
 
-<!--image:3-->
+![第 1 段配圖](./implement-spec-frontier-assets/image-1.webp)
 
-以通知功能為例，系統一次開出五個 worktree 同時實作：
+當某個 implementer 完工，系統就會派專職的整併 agent（merger subagent）把成果合回整合分支。一旦合併讓任務圖的相依狀態改變，frontier 就會跟著往外推，解鎖下一批可以同時動工的 ticket。
 
-* 動態摘要的完整行為（feed full behavior）
-* 討論區問題（discussion questions）
-* 退款通知（refund notifications）
-* 權利認領（seek claim）
-* 其他相依項目
+## 實際執行與事後檢視
 
-這些分支各自在獨立的 worktree 內平行開發與測試。
+這種架構在實戰中有多強？在真實專案裡，開發者把任務交給系統後就可以直接出門喝咖啡，完全不必守著螢幕。幾小時後回來做「事後剖析」（autopsy），系統早就自動把一整座山的工作吃完了。
 
-## 誰先好就先併：merger agent 的整合節奏
+從執行紀錄從頭往下看，推進的節奏非常清楚：
 
-當多個分支同時在跑，merger agent 採取的策略是「誰先完成，就先合併誰」。
+1. **探索與記錄**：系統先去探索 NOC 原型，摸清所有細節後產出筆記，存進 `cohort 0 of 5 notes`。這是 `implement-spec` 動手敲鍵盤前必經的摸底階段。
+2. **初步實作與驗證**：系統開出第一個 implementer 搞定第一塊程式碼並合進去，接著在 `feature notifications` 分支上搞定並整併第二塊實作。
+3. **自己抓包與修正**：協調者展現了強大的自我調適能力。它注意到前面的 implementer 出包了：跑測試時不小心撈到 Claude 各個 worktree 裡的文件，造成測試被重複計數。協調者立刻交代後面的 agent 在 Vitest 設定（VTest config）裡把那個目錄排除掉。
+4. **貫穿式雛形（Tracer Bullet）**：環境修好後，下一個 implementer agent 順利打出下一顆 tracer bullet，再由 merger agent 整併回 `feature notifications`。
 
-<!--image:4-->
+![第 2 段配圖](./implement-spec-frontier-assets/image-2.webp)
 
-只要某個 ticket 跑完且通過驗證，merger agent 就會立刻把該分支併回主功能分支。其他陸續完成的分支也會依序合併進來。全部整合完畢後，再把整批成果併入 integration branch。
+## 平行開工與逐一整併
 
-在驗證環節，agent 會自動測試與檢查它能處理的邏輯細節。例如呼叫分頁游標（after cursor），或是確認已讀狀態（seen）不會顯示為紅色。少數仍需肉眼確認的畫面互動，才留給開發者在瀏覽器端做最後把關。這種自動推進與自動合併的流程，免去了開發者逐步盯場的負擔。
+當底層架構跟前置 ticket 都搞定之後，frontier 瞬間大開。系統直接同時抓起五張 ticket 平行開工，一口氣處理摘要完整行為（feed full behavior）、討論問題（discussion questions）、退款通知（refund notifications）以及認領（seek claim）這些功能。
+
+整併這些平行分支的策略非常乾脆，merger 採取了「誰先完成就先併誰」的策略：哪個分支的 implementer 先做完回報，merger 就立刻把它拉進來，接著再依序收拾剩下的分支。
+
+![第 3 段配圖](./implement-spec-frontier-assets/image-3.webp)
+
+整併時，系統會自動跑完程式能驗證的所有邏輯，像是翻頁檢查 `after` cursor，或是確認已讀（seen）狀態不會錯誤地跳成紅色。當然，最後真正的瀏覽器端到端操作，還是得由你親自把關；但從分支平行開發、自動整合到跑完整套 ticket 實作，task graph 配上 worktree 讓整個過程幾乎完全不用人肉干預。

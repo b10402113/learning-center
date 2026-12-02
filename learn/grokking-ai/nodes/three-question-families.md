@@ -12,8 +12,8 @@ prerequisites:
   - learn/grokking-ai/nodes/ai-interview-landscape.md
 steps:
   - id: the-family-test
-    author: google/gemini-3.8-flash
-    title: 模型輸出什麼？用家族測試為任何 AI 設計題歸類
+    author: "google/gemini-3.8-flash"
+    title: "用「模型輸出什麼」為 AI 系統設計題分類：三大家族檢驗法"
     purpose: 用「模型輸出什麼」把任何 AI 設計題歸類，並說明為何模型種類不決定家族。
     sources:
       - >-
@@ -22,8 +22,8 @@ steps:
     blocks:
       - question-family-test
   - id: predictive-family
-    author: google/gemini-3.8-flash
-    title: 預測型系統的四個評估重點，以及為何別叫 LLM 直接排序
+    author: "google/gemini-3.8-flash"
+    title: "預測型系統的四個評分重點：為什麼直接用 LLM 排序是經典錯誤"
     purpose: 說出預測型系統的四個評分重點，並解釋為何叫 LLM 直接排序是經典錯誤。
     sources:
       - >-
@@ -32,8 +32,8 @@ steps:
     blocks:
       - predictive-systems
   - id: generative-family
-    author: google/gemini-3.8-flash
-    title: 圍繞基礎模型打造生成型系統：三項核心工作與自訂評估機制
+    author: "google/gemini-3.8-flash"
+    title: "圍繞基礎模型的三項系統任務與評估設計"
     purpose: 說明生成型系統圍繞基礎模型的三件工作，以及為什麼評估要自己設計。
     sources:
       - >-
@@ -42,8 +42,8 @@ steps:
     blocks:
       - generative-systems
   - id: agentic-family
-    author: google/gemini-3.8-flash
-    title: 掌控代理迴圈：把控制寫進程式碼
+    author: "google/gemini-3.8-flash"
+    title: "掌控代理迴圈：用程式碼建立工具介面、預算與核准閘"
     purpose: 描述代理迴圈，並用工具介面、預算與核准閘把控制寫在程式碼裡。
     sources:
       - >-
@@ -52,8 +52,8 @@ steps:
     blocks:
       - agentic-control
   - id: mixed-products-and-seams
-    author: google/gemini-3.8-flash
-    title: 拆解混合型系統架構：辨識三個家族、劃出接縫並鎖定深談重點
+    author: "google/gemini-3.8-flash"
+    title: "面對混合型 AI 題目：點出家族、接縫與確認深入方向"
     purpose: 面對混合型題目時點出每個家族與接縫，並確認要在哪裡深入。
     sources:
       - >-
@@ -66,7 +66,7 @@ steps:
       - agentic-control
       - mixed-family-seams
 created: 2026-11-19T00:00:00.000Z
-updated: 2026-11-19T00:00:00.000Z
+updated: 2026-12-02
 ---
 
 # 三種題型家族
@@ -77,8 +77,8 @@ updated: 2026-11-19T00:00:00.000Z
 
 ## Steps
 
-1. [模型輸出什麼？用家族測試為任何 AI 設計題歸類](three-question-families/the-family-test.md)
-2. [預測型系統的四個評估重點，以及為何別叫 LLM 直接排序](three-question-families/predictive-family.md)
-3. [圍繞基礎模型打造生成型系統：三項核心工作與自訂評估機制](three-question-families/generative-family.md)
-4. [掌控代理迴圈：把控制寫進程式碼](three-question-families/agentic-family.md)
-5. [拆解混合型系統架構：辨識三個家族、劃出接縫並鎖定深談重點](three-question-families/mixed-products-and-seams.md)
+1. [用「模型輸出什麼」為 AI 系統設計題分類：三大家族檢驗法](three-question-families/the-family-test.md)
+2. [預測型系統的四個評分重點：為什麼直接用 LLM 排序是經典錯誤](three-question-families/predictive-family.md)
+3. [圍繞基礎模型的三項系統任務與評估設計](three-question-families/generative-family.md)
+4. [掌控代理迴圈：用程式碼建立工具介面、預算與核准閘](three-question-families/agentic-family.md)
+5. [面對混合型 AI 題目：點出家族、接縫與確認深入方向](three-question-families/mixed-products-and-seams.md)

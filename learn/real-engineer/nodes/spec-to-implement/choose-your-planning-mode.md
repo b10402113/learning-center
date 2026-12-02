@@ -1,63 +1,53 @@
-# 依 Diff 大小選擇開發流程：One-shot、Grill with Docs 與 Wayfinder
+# 依據變更規模選擇開發策略：One-shot、Grill with Docs 與 Wayfinder
 
-完整的 Wayfinder 流程非常厚重。
+跑完一整套 Wayfinder 流程，你得經歷盤問（grilling）、做原型（prototyping）、技術研究（research）、切 ticket、壓成規格（spec），最後才交給 Agent 實作。這是一套相當扎實、但也相對厚重的流程。雖然平常自己做時不用邊做邊跟別人解釋、速度快上不少，但在 Agent 真正動手寫 code 之前，依然得經歷密集的問答與驗證。
 
-前期的準備包含嚴格探問（grilling）、製作原型（prototyping）、技術調研（research）、拆解任務（tasks）與整理規格書（spec），最後才會進到實作規格。
+這就帶來了一個大家最常問的問題：拿到一項新任務，到底什麼時候該用 Grill with Docs？什麼時候該動用 Wayfinder？
 
-獨自操作時，因為不需要向旁人解說，速度會快一些。但在 AI Agent 動手寫 code 前，依然需要大量的探問對話、原型嘗試，以及事前縝密的思考。
+除了這兩個選擇，其實還有第三種更直接的路線：什麼時候根本連 Grill with Docs 都不用，直接叫 Agent 一次到位（One-shot）把程式碼寫出來就好？
 
-面對新需求時，該選擇 Grill with docs 還是 Wayfinder？
+評估新任務時，只要看預期的程式碼變更大小（diff），就能理出一條簡單好記的決策路線。
 
-其實還有第三個選項：完全不需要 Grill with docs，直接「One-shot」讓 Agent 一步到位把程式碼寫出來。
+## 第一道門檻：預期的 Diff 是否極小？
 
-## 第一道判斷題：這次的 Diff 很小嗎？
+開一個新的 session 時，第一件要問自己的事就是：這次改動的 diff 到底大不大？是不是極小（tiny）？
 
-開啟一個全新的工作階段（session）時，要做的第一道判斷是：**即將產生的程式碼變更（diff）是不是極小？**
+所謂極小的 diff，指的就是改個按鈕顏色、修一個原本噴錯的測試案例、換個 icon、改一段文字，或是微調 UI 的 padding 與大小這類瑣事。這種改動通常在 code review 時一眼就看完了。
 
-<!--image:1-->
+![第 1 段配圖](./choose-your-planning-mode-assets/image-1.webp)
 
-常見的例子包括：
-- 修改按鈕顏色
-- 讓失敗的測試（failing test）通過
-- QA 階段的常見微調，例如更換圖示、修改文案、調整過大的邊界（margin）或尺寸等 UI 細節
+如果 diff 真的很小，你根本不用擔心自己跟 Agent 出現認知落差。
 
-如果要審查（review）的範圍極小，就完全不必擔心與 Agent 認知不一致（misalignment）的問題。
+Grill Me 或 Grill with Docs 最大的價值，是防止 Agent 吭哧吭哧寫出一大坨龐大的 diff 之後，你才發現它完全理解錯方向，平白浪費了一堆 token 和時間。但如果變更範圍本來就很小，就算 Agent 第一次不小心做歪了，重來一次也花不了幾秒鐘，容錯成本極低。
 
-Grill me 或 Grill with docs 的核心價值，是避免 Agent 寫出龐大 diff 後才發現方向完全錯誤，白白浪費大量 token 與時間在無效產出上。
+像是在 QA 階段遇到的零星 UI 微調，只要一句話叫 Agent 動手改，改完直接看結果就好。極小變更直接 One-shot，能省去所有前期的溝通成本，這也是實務上最常派上用場的做法。
 
-如果 diff 本身非常小，就算第一次產出的內容完全不能用也無所謂。因為試錯成本極低，Agent 隨時能以極快的速度重做一次。
+## 只要不是極小變更，一律從 Grill with Docs 起手
 
-遇到這類微小變更，不需要事前反覆確認。直接交給 Agent 處理，完成後再 review 即可。
+只要預期的 diff 來到中等規模，也就是任何超過極小微調的任務，Grill with Docs 就非常管用。
 
-這類情境使用 One-shot 的比例，實際上可以比想像中更高。
+更具體的操作原則是：**只要你不打算直接 One-shot，所有 session 一律從 Grill with Docs 起手。**
 
-## 只要 Diff 不是極小，一律從 Grill with Docs 起手
+![第 2 段配圖](./choose-your-planning-mode-assets/image-2.webp)
 
-只要變更達到中等程度、不再屬於極小的範圍，Grill with docs 就非常合適。
+這個起手式有兩個非常務實的好處：
 
-<!--image:2-->
+### 1. 隨時能無痛升級成 Wayfinder
+在跑 Grill with Docs 的時候，如果你發現雙方開始鬼打牆（進入 dumb zone），或是任務複雜度遠遠超出當初預期，你隨時可以在同一個對話裡對 Agent 說：「好，我們把剛才聊的這些整理成一張 Wayfinder 地圖。」
 
-實務上，只要不是打算 One-shot 的任務，**一律直接從 Grill with docs 開始，不要一開始就開 Wayfinder**。
+從 Grill with Docs 升級到 Wayfinder 非常順暢，前面的討論脈絡可以直接繼承，完全不用重講一次。
 
-這項策略的關鍵在於隨時能從 Grill with docs「升級（graduate）」成 Wayfinder。
+### 2. 起步決策變得極度單純
+你一開始完全不用在三種方法之間天人交戰，只要二選一：這到底能「極小變更直接 One-shot」，還是「需要先坐下來對齊認知（Grill with Docs）」。
 
-在進行 Grill with docs 的過程中，如果發現事情開始進入難以掌握的混亂地帶（dumb zone），規模比預期大得多、迷霧（fog）遠超想像，隨時可以在同一個 session 裡直接對 Agent 說：「好，我們把這些討論轉成一張 Wayfinder 地圖。」
+如果你一開頭就興師動眾打開 Wayfinder，嚴格走完一整套儀式、畫出一張大架構地圖，結果做到一半才發現這件事其實單純得要命，這時候你手上已經累積了一堆多餘的規格和流程負擔，反而難以抽身。
 
-這讓初始決策變得非常單純：一開始永遠只需要在「One-shot」和「Grill with docs」之間二選一。
+先用 Grill with Docs 起手，能用最低的溝通成本先對齊。只有在發現眼前的迷霧比想像中還要厚、牽扯範圍極大時，再把 Wayfinder 當成最後的升級逃生門。
 
-## 為什麼不一開始就開 Wayfinder？
+## 開發節奏的取捨
 
-如果起手就選 Wayfinder，最後發現任務其實很單純，代價會非常高。
+面對 AI 輔助開發，你不需要事事都拿去 Grill with Docs，更絕對不需要每件事都搬出 Wayfinder 大陣仗伺候。
 
-<!--image:3-->
+![第 3 段配圖](./choose-your-planning-mode-assets/image-3.webp)
 
-這代表已經走完了一整套繁複的儀式，畫好了龐大地圖，產出許多複雜的規劃資產，才意識到問題根本不複雜。這種沉沒成本很難優雅地收場與復原。
-
-較穩健的決策路徑是：
-1. **極小 Diff**：直接 One-shot，節省前期溝通成本。
-2. **中型以上或不確定大小**：先用 Grill with docs 摸清輪廓。
-3. **發現迷霧過多、複雜度失控**：把 Wayfinder 當成升級的逃生門（escape hatch），在對話中直接切換為完整地圖與規格流程。
-
-不必對每一項任務都做 Grill with docs，更不需要動輒動用 Wayfinder。
-
-面對小變更，大膽提高 One-shot 的使用頻率。只有在 Grill with docs 遇到真正龐大複雜的情境時，再升級到 Wayfinder 即可。
+看懂 diff 的大小，能幫你擺脫多餘的流程包袱：極小的 UI 調整或單純修正就大膽 One-shot；中大型任務先用 Grill with Docs 對齊邏輯與文件；真正複雜、充滿未知的架構難題，再升級成 Wayfinder 全面拆解。

@@ -1,102 +1,99 @@
-# 讓 Agent 自動改 code：觸發 Implementer 到交出 PR 的完整流程
+# 用一個 Label 觸發 Implementer：從撞上檢查到自動交 PR
 
-在軟體開發中，最花時間的往往不是「想出解法」，而是把使用者的模糊回饋轉換成具體程式碼、修整排版、拆分過大的檔案，並通過所有 lint 與測試。既然 secrets 與標籤權限已經設定完成，就可以把這整套繁瑣的過程交給跑在 GitHub Actions 上的 AI agent：我們只需要貼上標籤，剩下的修復與 PR 就能全自動完成。
+把開發流程自動化之後，最讓人期待的時刻，就是看著 agent 接下一張語氣模糊的 issue，自己去改 code、撞上各種檢查、修好問題，最後把 pull request 送到你面前。
 
-接下來實際走過第一個自動實作者（Implementer）：從在 GitHub 建立 Issue、貼上觸發標籤，到看著 agent 如何撞上專案設定的自動檢查、自行重構修正，最後交出一份附帶完整截圖證明的 Pull Request。
+這個流程的起點很單純：只要在 GitHub Issue 上貼一個標籤。
 
-## 觸發前的準備：同步程式碼與標籤
+## 先同步遠端倉庫
 
-這套 workflow 是直接跑在 GitHub Actions 上的遠端環境，因此有一個核心鐵則：**本地的改動必須完整同步到遠端儲存庫**。
+這些工作流程完全跑在 GitHub Actions 上，所以第一條鐵律是：本機的程式碼必須與 GitHub 完全同步。
 
-在 VS Code 裡按下 `CTRL-SHIFT-G` 打開原始碼控制面板。如果發現本地的 `main` 分支跟遠端的 `origin/main` 差了幾十個 commit（例如本地領先了 90 個 commit，而遠端 fork 還停在 initial commit），這時需要先將本地內容推送到遠端：
+在 VS Code 裡按 `Ctrl+Shift+G` 開啟原始碼控制面板。如果看到本機的 `main` 與遠端 `origin/main` 差了整整 90 個 commit（代表 fork 的倉庫還停在初始 commit，而本機已經走得很遠），就必須把本機狀態推上去。
+
+在本機執行：
 
 <!-- derived -->
 ```bash
 git push --force-with-lease
 ```
 
-推送成功後，檢查遠端儲存庫的 commit 紀錄，確認最新的 commit（例如 `add factory workflows`）已經上去，且 `.github/workflows` 目錄下已經存在 `agent-explore.yaml` 與 `agent-implement.yaml` 等 workflow 檔案。
+這會用本機內容覆蓋遠端倉庫。完成後回到 GitHub，最新的 commit 會顯示為 `add factory workflows`，而且在 `.github/workflows` 目錄下會多出 `agent-explore.yaml` 和 `agent-implement.yaml` 等工作流程檔案。
 
-接下來需要為儲存庫建立流程所需的標籤。執行專案提供的標籤建立腳本，把接下來流程需要的所有 GitHub labels 一次建立完畢。其中最關鍵的一個標籤，就是 `agent:implement`。
+## 模擬使用者回饋開一張 Issue
 
-## 模擬使用者情境：建立一個語意模糊的 Issue
+為了測試這套流程，我們利用 dev UI 裡提供的「Send feedback」功能。登入為 Emma Wilson 後，這個按鈕會出現在畫面下方，點下去會打開表單，直接在你的 repo 開一張 GitHub Issue。
 
-為了測試 agent 在面對真實世界模糊需求時的表現，可以在開發伺服器的 UI 中模擬外部回饋。例如以「Emma Wilson」的身份登入後，點擊頁面底部的「Send Feedback」按鈕，這會直接在你的 repo 開一個 GitHub Issue。
+你可以把這個表單當成真實使用者或講師送進來的回饋。舉例來說，目前介面上的「Your Notes」按鈕不太好看：上面有奇怪的間距、沒顯示字數上限，位置也很突兀，最好能移到頁面底部跟問答討論區整合在一起。整體 UI 顯得很擠很亂。
 
-假設在課堂頁面（`courses/introduction-to-typescript`）上，「Your notes」區塊看起來非常混亂：
-- 上方留白非常奇怪。
-- 沒有顯示筆記字數上限。
-- 擺放位置不對，應該移到最底端，甚至跟問答與討論區（Questions and Discussion）整合在一起。
-- 整個介面過度擁擠，視覺體驗不佳。
+我們故意以講師的身分，寫下一段語氣主觀、用詞模糊的回饋：
 
-刻意不用工程師的精確術語，而是以講師的角度開一個語氣模糊的 Issue：
+- **標題**：`lesson notes look like garbage`
+- **內容**：說明這段筆記區塊看起來很像半成品，給學生很不專業的印象，不知道當初是怎麼過審的，建議也許可以跟底部的區塊整合。
 
-> **標題**：lesson notes look like garbage  
-> **內文**：The lesson notes section looks like hot garbage. I don't know how this got approved. It looks amateurish and gives a bad impression to students. Maybe it could be more integrated with the bit at the bottom.
+按下「File an issue」送出後，GitHub 上就會建立這張 issue，標明是由課程頁面（例如 Introduction to TypeScript）的回饋按鈕送出，並附上剛才寫的文字。
 
-送出後，Issue 就會出現在 GitHub 上，並附帶來自 feedback button 的來源網址。
+## 建立標籤並觸發 Agent
 
-## 貼上標籤，觸發自動實作者
+開完 issue 後，需要為倉庫建立後續會用到的所有 GitHub 標籤。跑完專案提供的標籤腳本後，回到剛才的 issue 頁面，展開標籤清單，就會看到一個名為 `agent:implement` 的標籤。
 
-觸發自動實作的方式非常單純：直接在該 Issue 的 Labels 區塊貼上 `agent:implement` 標籤。
-
-打開剛剛建立的 Issue，在 Labels 清單中加上
+點下 `agent:implement` 標籤，流程就正式啟動了。
 
 ![第 1 段配圖](./first-implementer-on-a-label-assets/image-1.webp)
 
-加上標籤後，幕後會立刻啟動連鎖反應：
-1. **狀態標籤切換**：GitHub Action 會被觸發，首先執行標籤轉換，自動幫 Issue 加上 `agent:in-progress`。當同時有多個 ticket 在跑時，一眼就能從 issue 清單看出哪一個正在處理中。
-2. **啟動遠端 Runner**：切換到儲存庫的 **Actions** 分頁，可以看到名為 `implement-ticket` 的 action 正在執行。
+這時 issue 會立刻多出一個 `agent:in-progress` 標籤。如果同時跑很多張 issue，這個標籤能一眼看出目前哪些正在處理中。
 
-這套 workflow 的定義寫在 `.github/workflows/agent-implement.yaml` 裡，主要的執行步驟包含：
-- 轉換 Issue 標籤。
-- 設定 Node.js 22 環境並安裝專案相依套件。
-- 安裝 Claude Code。
-- 執行資料庫遷移（migrate）並填入測試資料（seed）。
-- 讀取 Ticket 內容。
-- 透過 `npx tsx` 執行 `implement.ts` 腳本來建置 ticket。
+切換到 GitHub 的 **Actions** 分頁，可以看到名為 `implement-ticket` 的工作流程已經被觸發並開始跑了。
 
-在 `implement.ts` 裡，系統會呼叫核心 harness 框架（如 Sandcastle），載入 Claude agent 與旁邊對應的 prompt 檔案。這個 prompt 的規範十分清楚：
-- 在當前 branch 上透過 `git commit` 提交變更。
-- 嚴格禁止使用 `--no-verify` 繞過 Git hooks。
-- 禁止修改 `.github` 目錄。
-- 至少完成一次 commit 後結束，後續的 push 與開 PR 動作由 GitHub Actions workflow 接手完成。
-- **關鍵指令**：當 UI 有畫面改動時，必須把變更前與變更後的截圖存為 PNG 檔，放進 `temp/evidence` 目錄。
+## Workflow 內部如何運作
 
-## 觀察 Agent 的除錯循環：撞上自動檢查
+這個工作流程定義在 `.github/workflows/agent-implement.yaml` 裡，整個執行步驟如下：
 
-點進 GitHub Actions 的執行記錄，展開建置 ticket 的步驟，可以即時追蹤 agent 的每一個 tool call。
+1. **轉換標籤**：把標籤切換成進行中狀態。
+2. **準備環境**：設定 Node.js 22、安裝依賴套件、安裝 Claude Code（並帶入 OAuth token）。
+3. **初始化資料**：執行資料庫遷移（migrate）與種子資料寫入（seed）。
+4. **讀取 Ticket**：分析 issue 的內容。
+5. **建構 Ticket（最核心步驟）**：使用 `npx tsx` 執行 `implement.ts`。
 
-Agent 首先會去讀取課堂頁面的筆記區塊程式碼，接著啟動瀏覽器工具拍下原本的畫面（before screenshot），並局部特寫筆記卡片與討論卡片，確認排版哪裡跑版。即使跑在遠端伺服器，agent 依然能存取視覺與資料回饋循環來提升品質。
+在 `implement.ts` 裡面，Soundcastle 正式登場：程式呼叫了 `Soundcastle.run`，帶入 Claude agent 與旁邊的 prompt 檔案。
 
-當 Agent 開始動手修改程式並嘗試
+這個 prompt 本身不長，但規範非常清楚：
+- Agent 必須在當前分支使用 `git commit` 提交。
+- 絕對不可以使用 `--no-verify`，必須老實通過 pre-commit hook 檢查。
+- 不可以改動 `.github` 目錄。
+- 只要 UI 有改動，就要把前後的截圖存成 PNG 放進 `temp/evidence` 目錄。
+- Agent 的任務結束在本地完成至少一個 commit；後續推分支和開 PR 由 GitHub workflow 接手。
 
-當 agent 改好程式碼準備執行 `git commit` 時，專案預設的自動化檢查機制發揮了作用：
+工作流程接下來會把 `temp/evidence` 裡面的截圖上傳，讓 PR 可以直接引用這些圖片。審查的人不需要把程式碼拉下來跑，在線上就能看到改動前後的差異。
 
 ![第 2 段配圖](./first-implementer-on-a-label-assets/image-2.webp)
 
-1. **Token 限制檢查**：專案設定了 pre-commit hook，限制單一檔案的 token 數量上限。Agent 提交時收到 hook 報錯「檔案仍然超過限制」，於是它退回去把 header 抽出成獨立元件。
-2. **突變測試（Mutation Testing）**：接著它執行 `npm run test:mutation`，終端顯示所有測試通過、每一個 mutant 都被成功殺死。
-3. **再次撞牆與二次重構**：Agent 再次嘗試 commit，卻發現依然踩到 token 上限。它繼續把元件拆得更細，最終把該路由的 token 數壓到約 4,100 tokens，順利通過 pre-commit hook。
-4. **最終視覺驗證**：完成所有重構後，agent 再次喚起瀏覽器走訪一次畫面，確認這些為了過 hook 而做的結構拆分沒有改壞任何 UI。
+## 撞上自動檢查與自我修復
 
-如果換成人類工程師遇到嚴苛的 5,000 token 限制，在反覆拆分檔案後，往往會心力交瘁而略過最後的瀏覽器檢查；但 agent 卻會嚴格執行每一道驗證關卡。
+點進 Action 的「Building the ticket」步驟，你可以像在終端機一樣看到工具呼叫的過程，例如 agent 正在讀取課程頁面的筆記區塊程式碼。
 
-## 產出 Pull Request 與佐證資料
+接著，agent 會依照指示截取修改前的畫面，放大筆記卡片與討論區卡片，仔細比對哪裡不對勁。雖然是在遠端跑，但因為 agent 擁有完整的資料來源與截圖能力，整個反饋迴圈依然順暢。
 
-通過所有檢查後，流程進入最後階段：
-
-所有檢查通過後，workflow 會在短時間內完成收尾工作
+當它改完程式碼準備送出 commit 時，撞上了專案預設的自動檢查：
 
 ![第 3 段配圖](./first-implementer-on-a-label-assets/image-3.webp)
 
-1. **Issue 留言**：Agent 會在原始 Issue 底下留言，附上 GitHub Actions 的執行日誌連結，方便追蹤除錯。
-2. **建立 Pull Request**：workflow 將分支推送到遠端並自動開啟 PR。PR 內文會包含變更摘要，並讀取 `temp/evidence` 目錄裡上傳的截圖證據。
-   - **Before / After 截圖對比**：Before 顯示原本粗糙的筆記區；After 則顯示筆記卡片已經整合進問答與討論區下方，補上了字數顯示與「已於 6 分鐘前儲存」等狀態。
-   - **測試與風險評估**：列出全新測試通過的證明，並評估這是一個雙向門（Two-way door）決策，影響範圍（blast radius）僅限於該課堂頁面。
-3. **檢視檔案變動（Files Changed）**：
-   - 這次 PR 一共動了 22 個檔案。
-   - 原本臃腫的課堂頁面元件被拆解成數個獨立的小元件檔案，藉此符合 token hook 限制。
-   - 在 `app/modules` 下建立了一個全新的深入模組。
+1. **Token 限制檢查**：因為單一檔案太大，超過 pre-commit hook 規定的 token 上限（例如 5,000 tokens），commit 被退回。
+2. **拆解與重構**：Agent 沒有略過檢查，而是老實把標題等子元件拆成獨立檔案。
+3. **變異測試**：它主動跑了 `npm run test:mutation`，確認所有測試通過，每一個突變都被殺死（mutant killed）。
+4. **再次撞牆**：重新 commit 時依然超過 token 限制，於是它繼續把元件拆得更細，直到整個 route 降到約 4,100 tokens 左右。
+5. **瀏覽器最終驗證**：重構完後，它再次啟動瀏覽器做最後檢查，確認重構沒有改壞原本的畫面。
 
-只需在一個語意模糊的 Issue 上貼一個標籤，系統便自動完成了需求釐清、視覺比對、程式碼重構、通過測試到送出 PR 的完整流程。但這份自動產出的 PR 還處於草稿階段，接下來需要第二段流程：讓審查 agent 接手進行自動化程式碼審查。
+很多時候，agent 展現的嚴謹程度甚至超過真人工程師。真人遇到 pre-commit 擋下 5,000 tokens，好不容易重構通過後，可能就懶得再開瀏覽器重測一次；但 agent 會忠實地回頭跑一次瀏覽器驗證。
+
+## 產出 PR 與改動成果
+
+當全部檢查與驗證完成後，一連串動作會在短時間內發生：
+
+![第 4 段配圖](./first-implementer-on-a-label-assets/image-4.webp)
+
+- **Issue 留言**：Agent 在原始 issue 底下留言附上執行日誌連結，方便回溯 Action run。
+- **建立 Pull Request**：Workflow 自動推分支並建立 PR。PR 標題帶著原始 issue 的回饋文字，內容包含摘要與豐富的證據。
+- **對照截圖**：PR 內附上清楚的 Before 與 After 截圖。改動後的筆記區塊整合進問答討論區旁，補上了字數顯示，並標明「Only you can see these」與儲存時間。
+- **變更範圍**：這次改動總共動了 22 個檔案。Agent 把原本龐大的課程元件拆出很多獨立元件，甚至在 `app/modules` 建立了新的課程檢視模組（lesson viewer）。
+
+從一張語氣模糊、只有短短幾句話的 issue 回饋出發，只要貼上一個標籤，agent 就能在嚴格的測試與 pre-commit 限制下自動完成實作、重構與驗證，最後交出一份附帶完整截圖與測試證據的 PR，等待工程師審查合併。
