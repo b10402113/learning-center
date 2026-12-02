@@ -9,10 +9,9 @@ const usage = `Usage:
   node scripts/polish-article.mjs draft --subject <s> --node <n> --step <id> [--instruction <text>] [--copy] [--root <dir>]
 
 node   edits prepared articles in one pass per batch: continuity, terminology,
-       tone, short sentences and natural Taiwanese prose. Structural failures get at most one repair
-       with the same prompt and tone. Long sentences are warnings only; they do
-       not trigger another model call. Unrepaired structural damage
-       blocks the node from publishing; current published articles are retained.
+       tone, natural Taiwanese prose and Markdown readability. Structural failures
+       get at most one repair with the same prompt and tone. Numeric drift is
+       reported as a warning. Unrepaired structural damage blocks node publication.
        Every request, response, retry and validation result is saved under
        learn/<s>/output/<n>/polish-runs/<run>/; the report contains its path.
        Existing polish.md files are skipped unless --force is given.

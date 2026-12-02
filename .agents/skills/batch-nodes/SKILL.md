@@ -93,7 +93,7 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
    node scripts/polish-article.mjs node --subject <subject> --node <node> [--copy]
    ```
 
-   It performs single-pass polish. Read `docs/reference/node-polish.md` for shared rules: one editing call per batch, at most one repair per structurally damaged step using the same prompt/tone/example, retained full run records, and warnings for long sentences (no extra rewrite). Structural failure blocks the whole node before publish, Generate and Quiz. Record `run`, `textRequests`, attempts, warnings and errors. Existing candidates skip unless forced; published neighbours remain read-only. Never enable experimental `--compare-humanize` in normal batch generation.
+   It performs single-pass polish. Read `docs/reference/node-polish.md` for shared rules: one editing call per batch, at most one repair per structurally damaged step using the same prompt/tone/example, retained full run records, and informational warnings. Structural failure blocks the whole node before publish, Generate and Quiz. Record `run`, `textRequests`, attempts, warnings and errors. Existing candidates skip unless forced; published neighbours remain read-only. Never enable experimental `--compare-humanize` in normal batch generation.
 
    **3d. Publish.** Only after all publishers succeed and node polish has no failures, publish each node with prepared steps in roadmap order:
 

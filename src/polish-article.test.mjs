@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import {
+  numberDrift,
   parseNodeReply,
   protectAnchors,
   protectArticle,
@@ -678,6 +679,20 @@ unterminated
   assert.match(parsed.steps.get("a"), /^# A/);
 });
 
+test("the response example in the node polish prompt parses as a plan and an article", () => {
+  const prompt = readFileSync(new URL("../prompts/polish-node.txt", import.meta.url), "utf8");
+  const example = prompt.match(/^```text\r?\n([\s\S]+?)\r?\n```$/m)?.[1];
+  assert.ok(example);
+
+  const parsed = parseNodeReply(example);
+  assert.deepEqual([...parsed.plans.keys()], ["deploy-locally"]);
+  assert.deepEqual([...parsed.steps.keys()], ["deploy-locally"]);
+  assert.deepEqual(JSON.parse(parsed.plans.get("deploy-locally")), [{ heading: "...", prompt: "..." }]);
+  assert.match(parsed.steps.get("deploy-locally"), /^# 部署到本機\n/);
+  assert.deepEqual(parsed.duplicates, []);
+  assert.deepEqual(parsed.unterminated, []);
+});
+
 test("node polish rewrites every prepared step and writes titles back", async () => {
   const root = nodeFixture();
   const { fetch, calls } = nodeFetch({
@@ -725,6 +740,21 @@ test("node polish rescues a single step when the batch reply drops it", async ()
   assert.equal(rescued.status, "polished");
   assert.equal(rescued.rescued, true);
   assert.equal(readFileSync(polishPath(root, "b"), "utf8").includes("不順的文字"), true);
+});
+
+test("number drift is reported as a warning and does not trigger a repair", async () => {
+  const root = nodeFixture();
+  const { fetch, calls } = nodeFetch({
+    transformArticle: (text) => `${text.replace("奇怪的", "不順的")}\n\n多花 45 分鐘。`,
+  });
+
+  const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
+
+  assert.equal(calls.length, 1);
+  assert.equal(report.status, "completed");
+  const row = report.steps.find((step) => step.id === "a");
+  assert.equal(row.status, "polished");
+  assert.deepEqual(row.numberWarnings, { missing: [], added: ["45"] });
 });
 
 test("node polish blocks the whole node if structural rescue fails", async () => {
@@ -969,16 +999,20 @@ test("experimental humanize comparison saves separate files without replacing th
   assert.ok(readdirSync(join(root, report.run)).some(name => name.startsWith("comparison-request-")));
 });
 
-test("long sentences are warnings and never trigger a second editing call", async () => {
+test("node polish accepts long prose and tables without sentence length warnings", async () => {
   const root = nodeFixture({ tone: "gary-chen" });
   write(root, "prompts/examples/gary-chen.md", "先踩煞車，再踩油門。");
-  const long = "長".repeat(31) + "。";
-  for (const step of ["a", "b"]) write(root, `learn/demo/output/gamma/${step}/original.md`, NODE_ARTICLE.replace("這是一段奇怪的文字。", long));
-  const { fetch, calls } = nodeFetch();
+  const long = "本機環境適合快速驗證修改，測試環境可以確認整合結果，而正式環境則能觀察實際流量與資源使用情況。";
+  const table = "| 方式 | 用途 |\n| --- | --- |\n| 本機環境 | 快速驗證修改 |\n| 測試環境 | 確認整合結果 |\n| 正式環境 | 觀察實際流量與資源使用情況 |";
+  const { fetch, calls } = nodeFetch({
+    transformArticle: (text, id) => text.replace("這是一段奇怪的文字。", id === "a" ? long : table),
+  });
   const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
   assert.equal(calls.length, 1);
   assert.match(calls[0].user, /<<<TONE>>>/);
-  assert.ok(report.steps.every(step => step.attempts === 1 && step.warnings.length === 1));
+  assert.ok(report.steps.every(step => step.attempts === 1 && !Object.hasOwn(step, "warnings") && !Object.hasOwn(step, "warningsBefore")));
+  assert.ok(readFileSync(polishPath(root, "a"), "utf8").includes(long));
+  assert.ok(readFileSync(polishPath(root, "b"), "utf8").includes(table));
   assert.equal(report.textRequests, 1);
   assert.equal(report.status, "completed");
 });
@@ -1042,7 +1076,10 @@ test("dropping a protected inline command is a structural failure", () => {
 });
 
 
-test("dropping factual numbers is rejected independently of list numbering", () => {
+test("dropping factual numbers is reported as drift, not rejected", () => {
   const original = "# Step\n\n分析過去 10 次實作與 20 次審查。\n";
-  assert.throws(() => validatePolishedArticle({ original, next: "# Step\n\n分析過去多次執行。\n" }), /factual numbers/);
+  const next = "# Step\n\n分析過去多次執行。\n";
+  assert.doesNotThrow(() => validatePolishedArticle({ original, next }));
+  assert.deepEqual(numberDrift(original, next), { missing: ["10", "20"], added: [] });
+  assert.equal(numberDrift(original, original), null);
 });

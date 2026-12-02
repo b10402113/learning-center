@@ -1,13 +1,13 @@
 ---
 name: article
-description: 產生一個 node 的 step 文章：prepare 素材包、逐篇派 publisher 策展 material 並寫配圖清單、CLI compose 呼叫文字模型產 original.md、CLI mark 依 plan 插 <!--image:N--> marker、CLI 對整個 node 做單輪潤稿（連貫、去重、語氣、短句與去 AI 味）、publish 回寫。當使用者要產生、重寫或補齊某個 node 的文章時使用。
+description: 產生一個 node 的 step 文章：prepare 素材包、逐篇派 publisher 策展 material 並寫配圖清單、CLI compose 呼叫文字模型產 original.md、CLI mark 依 plan 插 <!--image:N--> marker、CLI 對整個 node 做單輪潤稿（連貫、去重、語氣、自然語感與排版）、publish 回寫。當使用者要產生、重寫或補齊某個 node 的文章時使用。
 disable-model-invocation: true
 argument-hint: "<subject>/<node> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>]"
 ---
 
 Invoke as `/article <subject>/<node> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>]`.
 
-這是一個 thin shell：文章散文由 CLI 呼叫文字模型產生。`publisher` 一篇一篇策展 material（挑選、裁切來源文字與程式碼），標題由 `article-cli compose` 的模型依 `purpose` 決定，publisher 不傳也不選標題；`article-cli compose` 讀策展後的 material 寫出 `original.md`，publisher 讀 `original.md` 寫配圖清單，`article-cli mark` 依 plan 把 `<!--image:N-->` marker 插進文章。所有原稿完成後，執行 single-pass polish。讀 `docs/reference/node-polish.md`：同一輪完成連貫、去重、術語、聲音、短句與去 AI 味，保存完整輸入／輸出。此流程呼叫 compose 與 node polish 的文字模型，不呼叫圖片模型。
+這是一個 thin shell：文章散文由 CLI 呼叫文字模型產生。`publisher` 一篇一篇策展 material（挑選、裁切來源文字與程式碼），標題由 `article-cli compose` 的模型依 `purpose` 決定，publisher 不傳也不選標題；`article-cli compose` 讀策展後的 material 寫出 `original.md`，publisher 讀 `original.md` 寫配圖清單，`article-cli mark` 依 plan 把 `<!--image:N-->` marker 插進文章。所有原稿完成後，執行 single-pass polish。依 `docs/reference/node-polish.md` 完成單輪編輯、驗證與紀錄。此流程呼叫 compose 與 node polish 的文字模型，不呼叫圖片模型。
 
 1. **Resolve the target.** 參數是 `subject/node`，在 repo root 執行。不要從敘述推測 subject 或 node。
 
@@ -84,7 +84,7 @@ Invoke as `/article <subject>/<node> [--step <id>] [--force] [--skip-polish] [--
 
    `verify` 沒過就回頭修 node 的 sources 或 purpose 再重跑，不要改生成物掩蓋問題。
 
-7. **Report**：整理 prepare／polish／publish 結果、verify、局部修稿與殘留長句警告，提供完整 run 紀錄路徑。
+7. **Report**：整理 prepare／polish／publish 結果、verify、局部修稿與潤稿警告，提供完整 run 紀錄路徑。
 
 **不要手寫文章；不要手動加減 marker，也不要手動補圖片。連貫與去重一律交給 `polish-article.mjs node`。**
 

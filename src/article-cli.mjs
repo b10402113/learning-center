@@ -85,6 +85,8 @@ prepare  writes one material bundle per missing step and lists the publisher job
          and formula sources become display math. It enforces an input size
          cap (ARTICLE_MAX_MATERIAL_CHARS, default 120000) and retries when the model
          returns an empty body, no H1, or drops a placeholder.
+         ARTICLE_TEMPERATURE and ARTICLE_REASONING_EFFORT optionally set the
+         draft model's temperature and reasoning effort.
 mark     reads original.md and the publisher's <step>.plan.json, inserts the
          <!--image:N--> markers, and writes original.md back. It never calls a model.
 publish  writes polished steps into learn/ without touching figures,
@@ -316,6 +318,12 @@ async function composeArticles({ root, subject, node: nodeId, step = null, maxCh
   if (pending.length === 0) {
     return { mode: "compose", subject, node: nodeId, steps: results };
   }
+  const temperatureSetting = process.env.ARTICLE_TEMPERATURE?.trim();
+  const temperature = temperatureSetting ? Number(temperatureSetting) : undefined;
+  if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) {
+    throw new Error("ARTICLE_TEMPERATURE must be a number between 0 and 2");
+  }
+  const reasoningEffort = process.env.ARTICLE_REASONING_EFFORT?.trim() || undefined;
   const client = await createTextClient();
   const maxAttempts = 3;
   for (const { entry, files, sources, materialChars, purpose } of pending) {
@@ -345,6 +353,8 @@ async function composeArticles({ root, subject, node: nodeId, step = null, maxCh
           async () => {
             const result = await client.chat.completions.create({
               model,
+              temperature,
+              reasoning_effort: reasoningEffort,
               messages: [
                 { role: "system", content: prompt },
                 {

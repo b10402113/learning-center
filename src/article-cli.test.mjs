@@ -272,6 +272,7 @@ test("compose rejects material without curated text before calling the model", (
 
 test("compose replaces code placeholders with verbatim code and provenance", async (t) => {
   const root = fixture(t);
+  write(root, ".env", "ARTICLE_TEMPERATURE=0.2\nARTICLE_REASONING_EFFORT=high\n");
   write(root, "sources/test/loop.mjs", "export function loop() { return 1; }\n");
   write(
     root,
@@ -294,15 +295,16 @@ test("compose replaces code placeholders with verbatim code and provenance", asy
     }),
   );
 
-  let calls = 0;
+  const calls = [];
   const server = createServer((request, response) => {
     let body = "";
     request.on("data", (chunk) => {
       body += chunk;
     });
     request.on("end", () => {
-      calls += 1;
-      const payload = JSON.parse(JSON.parse(body).messages.at(-1).content);
+      const chatRequest = JSON.parse(body);
+      calls.push(chatRequest);
+      const payload = JSON.parse(chatRequest.messages.at(-1).content);
       assert.equal(payload.sources[0].placeholder, "{{ARTICLE_CODE_1}}");
       response.setHeader("content-type", "application/json");
       response.end(
@@ -333,12 +335,16 @@ test("compose replaces code placeholders with verbatim code and provenance", asy
         TEXT_API_KEY: "test-key",
         TEXT_BASE_URL: `http://127.0.0.1:${port}/v1`,
         TEXT_MODEL: "test-model",
+        ARTICLE_TEMPERATURE: undefined,
+        ARTICLE_REASONING_EFFORT: undefined,
       },
     },
   );
   const report = JSON.parse(stdout);
   assert.equal(report.steps[0].status, "composed");
-  assert.equal(calls, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].temperature, 0.2);
+  assert.equal(calls[0].reasoning_effort, "high");
 
   const original = readFileSync(join(root, "learn/test/output/n1/s2/original.md"), "utf8");
   assert.match(original, /<!-- source: sources\/test\/loop\.mjs#L1-L1 -->/);

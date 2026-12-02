@@ -1,7 +1,7 @@
 ---
 name: polish-article
 disable-model-invocation: true
-description: 對整個 node 做單輪潤稿：連貫、去重、語氣、短句與去 AI 味一起完成，保留完整除錯紀錄；run/draft 是舊版修復模式。
+description: 對整個 node 做單輪潤稿：連貫、去重、語氣、自然語感與排版一起完成，保留完整除錯紀錄；run/draft 是舊版修復模式。
 ---
 
 Use `/polish-article node <subject>/<node> [--step <id> ...] [--copy] [--force]` for the shared article/batch flow. Read `docs/reference/node-polish.md` before executing it. No subagent is needed.
@@ -12,7 +12,7 @@ node scripts/polish-article.mjs node --subject <subject> --node <node> [--step <
 
 It performs single-pass polish, one model call per batch. Only steps with originals and plans are editable; published neighbours are read-only. Existing candidates are skipped unless forced. The prompt permits reordering explanations within a step, while protecting code, H1, provenance, formulas, figures and links.
 
-Only structural failures trigger one repair with the same tone, example and prompt. Long sentences are warnings only and never trigger another editing call. Structural failure blocks the node from publishing; successful candidate files and plans are committed only when all editable steps pass. Never publish copied-through originals as an error fallback.
+Only structural failures trigger one repair with the same tone, example and prompt. Structural failure blocks the node from publishing; successful candidate files and plans are committed only when all editable steps pass. Never publish copied-through originals as an error fallback.
 
 Inspect `failed`, `warnings`, `attempts`, `passes: 1` and `run`. Requests, raw responses, snapshots, validation and results live under `output/<node>/polish-runs/<run>/report.json` and adjacent files. Surface this path and warnings. `--copy` calls no model and reports that editing/tone were skipped.
 

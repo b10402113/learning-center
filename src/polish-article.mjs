@@ -252,6 +252,25 @@ function equalList(left, right) {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+function factualNumbers(markdown) {
+  return [...new Set(protectArticle(markdown).text
+    .replace(/\{\{POLISH_KEEP_\d+\}\}/g, "")
+    .replace(/^#{1,6}[^\n]*$/gm, "")
+    .replace(/^\s*\d+[.)]\s+/gm, "")
+    .match(/\d+(?:\.\d+)?/g) ?? [])].sort();
+}
+
+// Numbers are informational only: polish may legitimately rephrase a value
+// (e.g. "10 倍" -> "十倍") and this digit-only comparison cannot tell that
+// apart from a real change, so drift is reported to the caller, never fatal.
+export function numberDrift(original, next) {
+  const before = factualNumbers(original);
+  const after = factualNumbers(next);
+  const missing = before.filter((value) => !after.includes(value));
+  const added = after.filter((value) => !before.includes(value));
+  return missing.length || added.length ? { missing, added } : null;
+}
+
 function mathBlocks(markdown) {
   const lines = String(markdown).replace(/\r\n/g, "\n").split("\n");
   const blocks = [];
@@ -308,12 +327,6 @@ export function validatePolishedArticle({ original, next }) {
   if (!equalList(inlineCode(original), inlineCode(next))) {
     throw new Error("polish changed inline code");
   }
-  const numbers = text => [...new Set(protectArticle(text).text
-    .replace(/\{\{POLISH_KEEP_\d+\}\}/g, "")
-    .replace(/^#{1,6}[^\n]*$/gm, "")
-    .replace(/^\s*\d+[.)]\s+/gm, "")
-    .match(/\d+(?:\.\d+)?/g) ?? [])].sort();
-  if (!equalList(numbers(original), numbers(next))) throw new Error("polish changed factual numbers");
   if (!equalList(mathBlocks(original), mathBlocks(next))) {
     throw new Error("polish changed a formula block");
   }
@@ -370,7 +383,7 @@ async function polishProse({ article, plan, instruction, fetchImpl, root }) {
       anchorTokensIntact(result.text, anchors.tokens);
       const next = withTrailingNewline(article, anchors.restore(restore(result.text)));
       validatePolishedArticle({ original: article, next });
-      return { next, attempts: attempt };
+      return { next, attempts: attempt, numberDrift: numberDrift(article, next) };
     } catch (error) {
       lastError = error;
     }
@@ -528,6 +541,7 @@ async function polishOne({ root, subject, node, entry, force, instruction, fetch
     changed,
     planChanged,
     attempts: prose.attempts,
+    ...(prose.numberDrift ? { numberWarnings: prose.numberDrift } : {}),
     path: shown,
     plan: relative(root, files.plan),
     record: relative(root, recordPath),
@@ -627,6 +641,7 @@ export async function runPolishDraft({
     status: "polished",
     changed: prose.next !== article || JSON.stringify(rewritten.plan) !== JSON.stringify(plan),
     attempts: prose.attempts,
+    ...(prose.numberDrift ? { numberWarnings: prose.numberDrift } : {}),
     article: shownPolish,
     plan: shownPlan,
     anchors: rewritten.plan.length,
@@ -1068,7 +1083,8 @@ export async function runPolishNode({
             if (rawPlan) plan = applyPlanRewrite(rawPlan, entry.plan);
             else planError = "the model did not return this image plan; kept the input plan";
           } catch (error) { planError = error.message; }
-          result[entry.id] = { next, plan, ...(planError ? { planError } : {}) };
+          result[entry.id] = { next, plan, numberDrift: numberDrift(articles[entry.id], next),
+            ...(planError ? { planError } : {}) };
         } catch (error) { result[entry.id] = { error: error.message }; }
       }
     } catch (error) {
@@ -1092,7 +1108,6 @@ export async function runPolishNode({
       for (const entry of batch) {
         let candidate = results[entry.id];
         const initialError = candidate.error;
-        const warningsBefore = candidate.next ? longSentences(candidate.next) : [];
         let attempts = copy ? 0 : 1;
         let repairError;
         if (!copy && candidate.error) {
@@ -1108,11 +1123,12 @@ export async function runPolishNode({
           report.failed.push(failed);
           continue;
         }
-        const warnings = longSentences(candidate.next);
+        const numberWarnings = numberDrift(entry.article, candidate.next);
         const row = { id: entry.id, status: copy ? "copied" : "polished", changed: candidate.next !== entry.article,
           planChanged: JSON.stringify(candidate.plan) !== JSON.stringify(entry.originalPlan), attempts,
-          warnings, warningsBefore, ...(copy && toneRule ? { toneSkipped: true } : {}),
+          ...(copy && toneRule ? { toneSkipped: true } : {}),
           ...(initialError ? { rescued: true, initialError } : {}), ...(repairError ? { repairError } : {}),
+          ...(numberWarnings ? { numberWarnings } : {}),
           ...(candidate.planError ? { planError: candidate.planError } : {}),
           article: relative(root, jobFiles(root, { subject, node: nodeId, step: entry.id }).polish) };
         report.steps.push(row);

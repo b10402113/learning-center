@@ -21,6 +21,6 @@ test("the shared contract describes retained traces and comparison isolation", (
   const protocol = readFileSync("docs/reference/node-polish.md", "utf8");
   assert.match(protocol, /attempt-1\.request\.json/);
   assert.match(protocol, /comparison never replaces/);
-  assert.match(protocol, /Long sentences never trigger another model call/);
+  assert.match(protocol, /Sentence length in the main polish is an editorial judgment/);
   assert.match(readFileSync("AGENTS.md", "utf8"), /Article \(single-pass polish\) → Generate → Quiz, four phases/);
 });
