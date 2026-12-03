@@ -30,18 +30,16 @@ The pilot lives in [`learn/agent-harness/`](learn/agent-harness/) — one node, 
 │   │           ├── material.json  ← the step's purpose plus the publisher's curated source text
 │   │           ├── original.md    ← composed by the CLI text model, never rewritten
 │   │           ├── polish.md      ← polished draft (publish reads this)
-│   │           ├── humanized.md   ← humanize work copy, copied back only after validation
-│   │           ├── humanized.plan.json  ← humanize work copy of the plan
 │   │           └── blocks.json / request.json / result.json / compose.json
 │   └── blocks/               ← standalone knowledge blocks and coverage.json
 ├── src/                      ← article.mjs, article-cli.mjs, render-images.mjs, blocks-cli.mjs, article-agent-bridge.mjs, quiz.mjs, tone.mjs, llm.mjs, image-provider.mjs
-├── prompts/                  ← article.txt, polish-node.txt, humanize-node.txt (comparison only), examples/, image-plan.txt, image.txt, block-article.txt, block-image.txt, tones/ (voice registry)
-├── scripts/                  ← verify.mjs, blocks.mjs, quiz.mjs, publish-article.mjs, run-article-agent.mjs, set-step-title.mjs, humanize-article.mjs, transcript-backfill.mjs, pdf-backfill.mjs, split-sources.mjs, classify-sources.mjs, digest-status.mjs, backfill-node-digests.mjs
-├── article-agent/            ← git submodule: publisher-era rewrite pipeline (prompts/rewrite.txt, src/pipeline.mjs)
+├── prompts/                  ← article.txt, polish-node.txt, examples/, image-plan.txt, image.txt, block-article.txt, block-image.txt, tones/ (voice registry)
+├── scripts/                  ← verify.mjs, blocks.mjs, quiz.mjs, publish-article.mjs, run-article-agent.mjs, set-step-title.mjs, transcript-backfill.mjs, pdf-backfill.mjs, split-sources.mjs, classify-sources.mjs, digest-status.mjs, backfill-node-digests.mjs
+├── article-agent/            ← optional local checkout for the legacy rewrite pipeline (ignored by Git)
 ├── course-app/               ← React (Vite + Tailwind) course viewer
 ├── previews/                 ← static design previews for the course viewer
-├── .opencode/agent/          ← subagent definitions (publisher, humanize-article, quiz-agent, …)
-├── .opencode/skills/         ← active slash-command skills (article, humanize-article, generate-images, quiz-gen, …)
+├── .opencode/agent/          ← subagent definitions (publisher, quiz-agent, …)
+├── .agents/skills/           ← active slash-command skills (article, generate-images, quiz-gen, …)
 ├── legacy/                   ← retired HTML/MDX pipeline; no active flow imports it
 └── wiki/                     ← legacy, no longer maintained
 ```
@@ -74,7 +72,6 @@ The pilot lives in [`learn/agent-harness/`](learn/agent-harness/) — one node, 
 | `/roadmap` | Propose ≥5 learning paths, confirm one, partition into nodes, confirm the prerequisite DAG, write `ROADMAP.md` and `draft` node containers with their `digests` lists and `prerequisites`, and resolve every read digest to `absorbed` or `skipped`. |
 | `/nodes` | Reasoning checkpoint per node: write the `steps` array (`id`, `purpose`, `sources`), create empty article skeletons, set `confirmed`. The compose model writes each title with its article. |
 | `/article` | Prepare material pointers. Dispatch one publisher per step to curate sources, run compose, write a 1–5 item plan and run mark. Run **single-pass polish** once per batch for continuity, terminology, tone, natural prose and Markdown readability. See the [Node polish protocol](docs/reference/node-polish.md) for structural repair, warnings and run records. Publish after polish succeeds. Image rendering runs separately. |
-| `/humanize-article` | **Legacy** manual repair, no longer part of the pipeline. Processes only steps with a plan: `scripts/humanize-article.mjs prepare` copies `step.md` to `output/<node>/<step>/humanized.md` and the plan to `humanized.plan.json`; a humanize subagent edits only those copies; `apply` validates the protected parts and only then writes `step.md` and the plan back. A failed validation leaves the official files untouched and keeps the copies. There is no hash record and no separate plan backup. |
 | `/generate-images` | Thin shell over `src/render-images.mjs`: reads the plan and the article's `<!--image:N-->` markers, generates or reuses `image-N.webp` under `<step>-assets/`, and replaces each marker with an uncaptioned image line. With `--force` it also repaints the files behind existing image lines. It never plans, edits prose, or reads `anchor`. |
 | `/quiz-gen` | One `quiz-agent` per node reads its published steps and writes 3–8 single-choice questions each; the agent self-checks candidates with `quiz.mjs check`; `quiz.mjs write` validates and writes `<step>.quiz.json`; course-app renders them after the article. |
 | `/blocks` | `blocks.mjs audit` prints the written steps with a body and the existing blocks; one `block-agent` per node writes `output/blocks/<node>.audit.json` as one node-level shared concept list (at most five concepts, each naming the steps that support it). The main agent presents one new/reuse/merge/fuzzy table and confirms once, or skips with `-skip-check`. `blocks-cli.mjs write --node <n> --block <id>` reads the audit's related step articles (no material bundle) and asks `prompts/block-write.txt` for an ELI5 body with the type's required sections. `blocks-cli.mjs image --node <n> --max-parallel 3` passes each published concept Markdown to the image model through `prompts/block-image-direct.txt` and places one hero figure at `blocks/<id>-assets/image-1.webp`, rendering the node's blocks in parallel (default 3 workers). `apply` rebuilds `coverage.json`, `check` prints drift, and `verify` is the format gate. `blocks.mjs merge` still folds a draft id into a canonical block's `aliases`. |
@@ -211,9 +208,9 @@ A block is one standalone knowledge point: a reader who has not read any step ca
 
 ### Tone registry — `prompts/tones/<slug>.md`
 
-A tone file is one author's **voice only**: how they address the reader, sentence rhythm, transitions, vocabulary and signature phrases, metaphor habits, humor, and what must never be imitated. It never carries the author's video scaffolding (opening hook, fixed sign-off, like/subscribe CTA, section reordering) or new facts, examples and numbers. The filename is the slug. Frontmatter: `author`, `slug` (equal to the filename), `aliases` (a non-empty list; each name resolves to this voice), `source`, and `updated`. The body has seven required `##` sections: 人稱與距離, 句子節奏, 轉場與段落開頭, 用詞與簽名詞, 比喻與具體化, 幽默與語氣, 禁止模仿. The three shipped voices are `gary-chen`, `papaya`, and `dan-koe`.
+A tone file is one author's **voice only**: how they address the reader, sentence rhythm, transitions, vocabulary and signature phrases, metaphor habits, humor, and what must never be imitated. It never carries the author's video scaffolding (opening hook, fixed sign-off, like/subscribe CTA, section reordering) or new facts, examples and numbers. The filename is the slug. Frontmatter: `author`, `slug` (equal to the filename), `aliases` (a non-empty list; each name resolves to this voice), `source`, and `updated`. Organize the Markdown body around the author's voice rules. The three shipped voices are `gary-chen`, `papaya`, and `dan-koe`.
 
-A node opts in with `tone: <slug>` (see [Node](#node--learnsubjectnodesnode-idmd)). `article-cli prepare --tone <slug|alias>` resolves the name through `src/tone.mjs` (slug or any alias; an alias that names two authors is a hard error) and writes the slug; `--tone none` removes it; omitting the flag keeps the current value. The single node polish loads that file and appends its rule body to the model payload inside a `<<<TONE>>>` block, so the whole node is rewritten in that voice; the plan stays neutral. A written node is skipped unless `--force`, a partly written node whose tone is unchanged only prepares the missing steps, and a partly written node whose tone changes regenerates every step (its originals and intermediate files are cleared) so a node never mixes voices. `verify` fails a node whose `tone` names no registry file, and fails a registry file with missing frontmatter, a slug/filename mismatch, or a missing required section. Because `--skip-polish` copies the original unchanged, it never applies a tone; prepare and the node polish warn when a tone is set but not applied.
+A node opts in with `tone: <slug>` (see [Node](#node--learnsubjectnodesnode-idmd)). `article-cli prepare --tone <slug|alias>` resolves the name through `src/tone.mjs` (slug or any alias; an alias that names two authors is a hard error) and writes the slug; `--tone none` removes it; omitting the flag keeps the current value. The single node polish loads that file and appends its rule body to the model payload inside a `<<<TONE>>>` block, so the whole node is rewritten in that voice; the plan stays neutral. A written node is skipped unless `--force`, a partly written node whose tone is unchanged only prepares the missing steps, and a partly written node whose tone changes regenerates every step (its originals and intermediate files are cleared) so a node never mixes voices. `verify` checks node tone references and registry frontmatter. Because `--skip-polish` copies the original unchanged, it never applies a tone; prepare and the node polish warn when a tone is set but not applied.
 
 ### Course viewer
 
@@ -234,7 +231,7 @@ There is no probe gate, mastery report, element page, or completion tracking in 
 
 ## Operations
 
-### Article, humanize, and image generation
+### Article and image generation
 
 ```bash
 node src/article-cli.mjs prepare --subject <s> --node <n> [--step <id>] [--force] [--skip-polish] [--tone <slug|alias|none>]
@@ -244,18 +241,15 @@ node scripts/polish-article.mjs node  --subject <s> --node <n> [--step <id> ...]
 node scripts/polish-article.mjs draft --subject <s> --node <n> --step <id> [--instruction <text>] [--copy]  (legacy repair)
 node src/article-cli.mjs publish --subject <s> --node <n> [--step <id>] [--force]
 node src/article-cli.mjs render  --subject <s> --node <n> [--step <id>] [--force] [--max-parallel <n>]
-node scripts/humanize-article.mjs prepare --subject <s> --node <n> [--step <id>]   (legacy repair)
-node scripts/humanize-article.mjs apply   --subject <s> --node <n> --step <id> [--summary <text>]   (legacy repair)
 node src/article-cli.mjs article --subject <s> --node <n> [--step <id>] [--force] [--images]  (deprecated)
 node src/article-cli.mjs image   --subject <s> --node <n> [--step <id>] [--force] [--plan-only]  (deprecated)
 ```
 
 - `prepare` writes material pointer bundles under `output/<node>/<step>/` with purpose and course/supplement `{path, locator, type}` entries. Publishers read full sources and add curated `text`, keeping all cited course text and selected supplements. `compose` chooses H1, writes immutable `original.md` and records the model in `compose.json`; it restores source code/formula placeholders, preserves provenance, retries invalid drafts and reports salvageable missing placeholders. The publisher writes the plan, then `mark` inserts its markers. Prepare returns `composeCommand`, `markCommand` and one node-level `polishNodeCommand`; `--skip-polish` adds `--copy`. A tone change regenerates a partly written node wholesale; plain `--force` clears stale intermediates without blanking published articles. It never clears immutable `polish-runs/` history.
-- Node polish follows [the shared protocol](docs/reference/node-polish.md) for the editing pass, structural repair and run records. `polish-state.json` gates publish. `--compare-humanize` saves a separate comparison artifact. `--copy` validates plans and copies originals unchanged. `draft` and `run` are legacy repairs.
+- Node polish follows [the shared protocol](docs/reference/node-polish.md) for the editing pass, structural repair and run records. `polish-state.json` gates publish. `--copy` validates plans and copies originals unchanged. `draft` and `run` are legacy polish repairs.
 - `publish` keeps the markers, normalizes the H1, writes `learn/<subject>/nodes/<node>/<step>.md` from `polish.md`, stamps the step's `author` from `compose.json` (falling back to the current text model), marks the node `written`, and runs verify. It refuses to publish a node whose latest polish state is running or failed, including with `--force`. It never syncs, copies, or deletes `<step>-assets/` unless `--force` succeeds. With `--force`, a successful write clears that step's stale `image-N.webp` files, its `<step>.quiz.json`, its `humanized.md` / `humanized.plan.json`, and its polish record.
 - No agent edits article prose by hand: continuity, de-duplication and terminology belong to `polish-article.mjs node`.
 - Missing or H1-only articles are generated; articles with a body are skipped unless `--force`.
-- `humanize-article.mjs` is **legacy**: manual repair only, no longer called by any pipeline. `prepare` copies each eligible step's article to `output/<node>/<step>/humanized.md` and its plan to `humanized.plan.json`, skipping steps without an article, without a plan, or without a marker or image line. `apply` validates the copies against the official files (H1, markers, image lines, code, provenance, quiz, links, plan length/order, and every existing `anchor`), writes the article and plan back only on success, and leaves `humanized.md` identical to `step.md`. A failed validation leaves the official files untouched and keeps the copies for repair. There is no hash record and no separate plan backup.
 - `render` reads the plan and the article's markers. It generates only the missing `image-N.webp` files, reuses existing ones, and replaces each marker with `![第 N 段配圖](./<step>-assets/image-N.webp)` — no caption. It does not plan, edit prose, or read `anchor`. It needs an image key but no text key.
 - The legacy `article` and `image` commands are deprecated. They remain usable for repairs on old articles but are not part of the current pipeline; `image --plan-only` writes `nodes/<node>/<step>.plan.json`.
 - The CLI prints JSON per-step status plus the verify result.

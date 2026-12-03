@@ -1262,7 +1262,7 @@ function checkNodeTone(report, root, file, data, toneRegistry) {
   }
   const shown = rel(root, target);
   for (const issue of validateToneText(slug, readFileSync(target, "utf8"))) {
-    report.fail(shown, issue.id === "tone-section" ? 0 : 1, issue.id, issue.message);
+    report.fail(shown, 1, issue.id, issue.message);
   }
 }
 
@@ -1837,7 +1837,7 @@ export function runChecks({ root = REPO_ROOT, subject, node = null }) {
   const toneRegistry = readToneRegistry(root);
   for (const problem of toneRegistry.problems) {
     for (const issue of problem.issues) {
-      report.fail(rel(root, problem.file), issue.id === "tone-section" ? 0 : 1, issue.id, issue.message);
+      report.fail(rel(root, problem.file), 1, issue.id, issue.message);
     }
   }
 

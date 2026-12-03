@@ -9,7 +9,6 @@ import {
   readJson,
   readStepPlan,
 } from "./article-agent-bridge.mjs";
-import { longSentences } from "./readability.mjs";
 import { polishArticle } from "./polish.mjs";
 import { resolveTextModel } from "./llm.mjs";
 import { setStepTitle } from "../scripts/set-step-title.mjs";
@@ -811,161 +810,11 @@ function writeTitle({ root, subject, node, step }) {
   }
 }
 
-const HUMANIZER_SKILL = ".opencode/skills/zh-tw-humanizer/SKILL.md";
-const HUMANIZE_PROMPT_FILE = "prompts/humanize-node.txt";
-
-function humanizerGuide(root) {
-  const file = join(root, HUMANIZER_SKILL);
-  if (!existsSync(file)) return null;
-  return readFileSync(file, "utf8");
-}
-
-/**
- * Comparison experiment only: read the humanizer skill and rewrite the pass-1 articles in the
- * embedded mode for a technical/teaching doc at light intensity. The tone, when
- * present, calibrates the voice but never overrides a hard guard.
- *
- * One model call for the whole batch, split by the existing character ceiling.
- * A step whose reply fails validation is rescued once with a single-step call;
- * if that also fails the pass-1 article is kept and reported `fallback: true`,
- * so a half-rewritten file is never written.
- */
-async function humanizePayload({ node, entries, articles, toneRule, instruction, fetchImpl, root, guide, traceRoot }) {
-  const editable = entries.map((entry) => entry.id);
-  const manifest = {
-    nodeTitle: node.title ?? null,
-    goal: node.goal ?? null,
-    steps: (node.steps ?? []).map((entry, position) => ({
-      order: position + 1,
-      id: entry.id,
-      purpose: entry.purpose ?? null,
-      editable: editable.includes(entry.id),
-    })),
-  };
-  const blocks = [`<<<NODE>>>`, JSON.stringify(manifest, null, 2), `<<<END-NODE>>>`];
-  if (toneRule) blocks.push(`<<<TONE>>>`, toneRule, `<<<END-TONE>>>`);
-  for (const entry of entries) {
-    blocks.push(`<<<STEP: ${entry.id}>>>`);
-    blocks.push(articles[entry.id]);
-    blocks.push(`<<<END-STEP>>>`);
-  }
-  const result = await polishArticle(
-    {
-      articleText: blocks.join("\n\n"),
-      promptFile: HUMANIZE_PROMPT_FILE,
-      systemAppend: guide ?? undefined,
-      instruction: [PROTECT_NOTE, instruction?.trim()].filter(Boolean).join("\n\n"),
-      save: false,
-      traceDir: traceRoot ? mkdtempSync(join(traceRoot, "comparison-request-")) : undefined,
-    },
-    root,
-    fetchImpl ? { fetch: fetchImpl } : {},
-  );
-  return parseNodeReply(result.text);
-}
-
-async function humanizeOne({ article, plan, toneRule, instruction, fetchImpl, root, guide, traceRoot }) {
-  const anchors = protectAnchors(article, plan);
-  const { text, restore } = protectArticle(anchors.text);
-  const payload = toneRule ? `<<<TONE>>>\n${toneRule}\n<<<END-TONE>>>\n\n${text}` : text;
-  const injected = fetchImpl ? { fetch: fetchImpl } : {};
-  let result;
-  try {
-    result = await polishArticle(
-      {
-        articleText: payload,
-        promptFile: HUMANIZE_PROMPT_FILE,
-        systemAppend: guide ?? undefined,
-        traceDir: traceRoot ? mkdtempSync(join(traceRoot, "comparison-repair-")) : undefined,
-        instruction: [PROTECT_NOTE, instruction?.trim()].filter(Boolean).join("\n\n"),
-        save: false,
-      },
-      root,
-      injected,
-    );
-  } catch (error) {
-    return { error: error?.message ?? "humanize request failed" };
-  }
-  try {
-    anchorTokensIntact(result.text, anchors.tokens);
-    const next = withTrailingNewline(article, anchors.restore(restore(result.text)));
-    validatePolishedArticle({ original: article, next });
-    return { next };
-  } catch (error) {
-    return { error: error?.message ?? "humanize failed" };
-  }
-}
-
-async function applyHumanizePass({ root, subject, node, entries, toneRule, instruction, fetchImpl, maxChars, log, traceRoot }) {
-  const guide = humanizerGuide(root);
-  if (!guide) {
-    return { steps: [], skippedReason: `humanizer guide not found at ${HUMANIZER_SKILL}` };
-  }
-  const articles = {};
-  const restores = {};
-  const anchorSets = {};
-  for (const entry of entries) {
-    const files = jobFiles(root, { subject, node: node.id, step: entry.id });
-    const article = readFileSync(files.polish, "utf8");
-    const anchors = { tokens: [], restore: text => text };
-    const masked = protectArticle(article);
-    restores[entry.id] = (text) => masked.restore(anchors.restore(text));
-    anchorSets[entry.id] = anchors;
-    articles[entry.id] = masked.text;
-  }
-  const batches = splitNodeBatches(
-    entries.map((entry) => ({ id: entry.id, chars: articles[entry.id].length })),
-    maxChars,
-  ).map((batch) => batch.map((item) => entries.find((entry) => entry.id === item.id)));
-
-  const results = [];
-  for (const batch of batches) {
-    log(`humanize node ${node.id}: ${batch.length} step(s)`);
-    let reply = null;
-    let batchError = null;
-    try {
-      reply = await humanizePayload({ node, entries: batch, articles, toneRule, instruction, fetchImpl, root, guide, traceRoot });
-    } catch (error) {
-      batchError = error?.message ?? "humanize request failed";
-    }
-    for (const entry of batch) {
-      const files = jobFiles(root, { subject, node: node.id, step: entry.id });
-      const pass1 = readFileSync(files.polish, "utf8");
-      let next = null;
-      let error = batchError;
-      const raw = reply?.steps.get(entry.id);
-      if (!batchError && raw) {
-        try {
-          if (reply.unterminated.includes(entry.id)) throw new Error("reply block is not terminated");
-          anchorTokensIntact(raw, anchorSets[entry.id].tokens);
-          next = withTrailingNewline(pass1, restores[entry.id](raw));
-          validatePolishedArticle({ original: pass1, next });
-        } catch (failure) {
-          next = null;
-          error = failure?.message ?? "humanized article failed validation";
-        }
-      } else if (!batchError) {
-        error = "the model did not return this step";
-      }
-      if (!next) {
-        const rescue = await humanizeOne({ article: pass1, plan: entry.plan, toneRule, instruction, fetchImpl, root, guide, traceRoot });
-        if (rescue.error) {
-          error = rescue.error;
-        } else {
-          next = rescue.next;
-        }
-      }
-      results.push({ entry, next, error });
-    }
-  }
-  return { steps: results };
-}
-
 /** One editing pass per batch; structural failures may be rescued once. */
 export async function runPolishNode({
   root, subject, node: nodeId, steps = null, force = false, copy = false,
   instruction = null, fetchImpl = null, maxChars = null, context = true,
-  compareHumanize = false, log = () => {},
+  log = () => {},
 }) {
   const node = readNode(root, subject, nodeId);
   const toneRule = loadToneRule(root, node.tone ?? null);
@@ -1152,16 +1001,6 @@ export async function runPolishNode({
           row.titleError = title.error;
           report.failed.push({ id: entry.id, status: "failed", error: title.error });
         } else row.title = title.title;
-      }
-    }
-    if (compareHumanize && !copy && !report.failed.length) {
-      const pass = await applyHumanizePass({ root, subject, node, entries, toneRule, instruction,
-        fetchImpl, maxChars, log, traceRoot: runDir });
-      report.comparison = { skippedReason: pass.skippedReason, steps: [] };
-      for (const { entry, next, error } of pass.steps) {
-        if (next) save(`comparison/${entry.id}.md`, next);
-        report.comparison.steps.push({ id: entry.id, error, warnings: next ? longSentences(next) : null,
-          article: next ? relative(root, join(runDir, "comparison", `${entry.id}.md`)) : null });
       }
     }
   } catch (error) {

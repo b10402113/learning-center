@@ -914,55 +914,14 @@ test("run polish stays quiet on a node without a tone", async () => {
   assert.equal(report.warn, null);
 });
 
-function humanizerGuideStub(root) {
-  write(root, ".opencode/skills/zh-tw-humanizer/SKILL.md", "# stub humanizer guide\n案件力度：輕。\n");
-}
-
-function twoPassFetch({ pass1 = (text) => text, pass2 = (text) => text, pass2Drop = [] } = {}) {
-  const calls = [];
-  const fetch = async (url, init) => {
-    const body = JSON.parse(init.body);
-    const system = body.messages.find((message) => message.role === "system").content;
-    const user = body.messages.find((message) => message.role === "user").content;
-    const isPass2 = !user.includes("<<<PLAN:");
-    calls.push({ pass: isPass2 ? 2 : 1, system, user });
-    const out = [];
-    if (!isPass2) {
-      const planRe = /<<<PLAN: (.+?)>>>\s*\n([\s\S]*?)\n\s*<<<END-PLAN>>>/g;
-      let match;
-      while ((match = planRe.exec(user))) {
-        out.push(`<<<PLAN: ${match[1]}>>>\n${match[2]}\n<<<END-PLAN>>>`);
-      }
-    }
-    const stepRe = /<<<STEP: (.+?)>>>\s*\n([\s\S]*?)\n\s*<<<END-STEP>>>/g;
-    let match;
-    while ((match = stepRe.exec(user))) {
-      if (isPass2 && pass2Drop.includes(match[1])) continue;
-      const transform = isPass2 ? pass2 : pass1;
-      out.push(`<<<STEP: ${match[1]}>>>\n${transform(match[2], match[1])}\n<<<END-STEP>>>`);
-    }
-    const content = out.length > 0 ? out.join("\n\n") : (isPass2 ? pass2(user) : pass1(user));
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        id: isPass2 ? "resp_humanize" : "resp_polish",
-        choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }],
-      }),
-    };
-  };
-  return { fetch, calls };
-}
-
-test("node polish defaults to one call, preserving complete request and validation records", async () => {
+test("node polish makes one editing call and retains the request and validation records", async () => {
   const root = nodeFixture();
-  humanizerGuideStub(root);
-  const { fetch, calls } = twoPassFetch({ pass1: text => text.replace("奇怪的", "不順的") });
+  const { fetch, calls } = nodeFetch({ transformArticle: text => text.replace("奇怪的", "不順的") });
   const report = await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
   assert.equal(report.passes, 1);
   assert.equal(report.textRequests, 1);
   assert.equal(report.humanize, false);
-  assert.deepEqual(calls.map(c => c.pass), [1]);
+  assert.equal(calls.length, 1);
   const run = join(root, report.run);
   const saved = JSON.parse(readFileSync(join(run, "report.json")));
   assert.equal(saved.status, "completed");
@@ -980,23 +939,10 @@ test("node polish defaults to one call, preserving complete request and validati
 test("legacy humanize metadata cannot enable a second pass", async () => {
   for (const humanize of [true, false]) {
     const root = nodeFixture({ humanize });
-    humanizerGuideStub(root);
-    const { fetch, calls } = twoPassFetch();
+    const { fetch, calls } = nodeFetch();
     await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
     assert.equal(calls.length, 1);
   }
-});
-
-test("experimental humanize comparison saves separate files without replacing the candidate", async () => {
-  const root = nodeFixture({ tone: "gary-chen" });
-  humanizerGuideStub(root);
-  const { fetch, calls } = twoPassFetch({ pass1: text => text.replace("奇怪的", "不順的"), pass2: text => text.replace("不順的", "順暢的") });
-  const report = await runPolishNode({ root, subject: "demo", node: "gamma", compareHumanize: true, fetchImpl: fetch });
-  assert.deepEqual(calls.map(c => c.pass), [1, 2]);
-  assert.match(readFileSync(polishPath(root, "a"), "utf8"), /不順的文字/);
-  assert.match(readFileSync(join(root, report.comparison.steps[0].article), "utf8"), /順暢的文字/);
-  assert.match(calls[1].user, /<<<TONE>>>/);
-  assert.ok(readdirSync(join(root, report.run)).some(name => name.startsWith("comparison-request-")));
 });
 
 test("node polish accepts long prose and tables without sentence length warnings", async () => {

@@ -660,8 +660,9 @@ test("prepare with --skip-polish warns that the tone is not applied", (t) => {
   assert.match(run.stderr, /tone is NOT applied/);
 });
 
-test("prepare fails when the tone file is missing a required section", (t) => {
+test("prepare accepts a tone file without headings", (t) => {
   const root = fixture(t);
+  write(root, "learn/test/nodes/n1/s1.md", "# Step One\n");
   write(
     root,
     "prompts/tones/gary-chen.md",
@@ -674,19 +675,12 @@ source: test
 updated: 2026-11-30
 ---
 
-## 人稱與距離
-
-規則。
+用「你」直接跟讀者說話。
 `,
   );
-  const run = spawnSync(
-    process.execPath,
-    [CLI, "prepare", "--subject", "test", "--node", "n1", "--tone", "gary-chen", "--root", root],
-    { encoding: "utf8" },
-  );
-  assert.notEqual(run.status, 0);
-  assert.match(run.stderr, /invalid|missing ## section/);
-  assert.equal(existsSync(join(root, "learn/test/output/n1/s2/material.json")), false);
+  const report = prepareReport(root, ["--tone", "gary-chen"]);
+  assert.equal(report.status, "prepared");
+  assert.match(nodeFrontmatter(root), /^tone: gary-chen$/m);
 });
 
 test("prepare fails on an alias collision", (t) => {

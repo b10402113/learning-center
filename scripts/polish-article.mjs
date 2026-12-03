@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { runPolish, runPolishDraft, runPolishNode } from "../src/polish-article.mjs";
 
 const usage = `Usage:
-  node scripts/polish-article.mjs node  --subject <s> --node <n> [--step <id> ...] [--copy] [--force] [--compare-humanize] [--instruction <text>] [--max-chars <n>] [--root <dir>]
+  node scripts/polish-article.mjs node  --subject <s> --node <n> [--step <id> ...] [--copy] [--force] [--instruction <text>] [--max-chars <n>] [--root <dir>]
   node scripts/polish-article.mjs run   --subject <s> --node <n> [--step <id>] [--force] [--max-parallel <n>] [--instruction <text>] [--root <dir>]
   node scripts/polish-article.mjs draft --subject <s> --node <n> --step <id> [--instruction <text>] [--copy] [--root <dir>]
 
@@ -18,8 +18,6 @@ node   edits prepared articles in one pass per batch: continuity, terminology,
        --copy copies originals without editing or model calls.
        --max-chars splits large nodes at step boundaries (default 180000).
        --context-off excludes neighbouring excerpts.
-       --compare-humanize is an experiment: save a second rewrite separately
-       in the run's comparison/ folder, without replacing polish.md.
 
 run    polishes every published step of one node, one call per step, skips steps
        whose record still matches the article hash unless --force is given,
@@ -46,7 +44,6 @@ async function main() {
       "max-chars": { type: "string" },
       instruction: { type: "string" },
       copy: { type: "boolean", default: false },
-      "compare-humanize": { type: "boolean", default: false },
       "context-off": { type: "boolean", default: false },
       root: { type: "string" },
       help: { type: "boolean", default: false },
@@ -83,7 +80,6 @@ async function main() {
           instruction: values.instruction ?? null,
           maxChars: values["max-chars"] ?? null,
           context: !values["context-off"],
-          compareHumanize: values["compare-humanize"],
         })
       : mode === "draft"
         ? await runPolishDraft({

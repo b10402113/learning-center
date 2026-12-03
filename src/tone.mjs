@@ -3,15 +3,6 @@ import { join } from "node:path";
 import matter from "gray-matter";
 
 export const TONE_DIR = "prompts/tones";
-export const TONE_SECTIONS = [
-  "人稱與距離",
-  "句子節奏",
-  "轉場與段落開頭",
-  "用詞與簽名詞",
-  "比喻與具體化",
-  "幽默與語氣",
-  "禁止模仿",
-];
 
 function normalizeName(value) {
   return String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -34,16 +25,11 @@ export function toneSlugs(root) {
     .sort();
 }
 
-function sectionNames(body) {
-  return [...String(body).matchAll(/^##[ \t]+(.+?)[ \t]*$/gm)].map((match) => match[1].trim());
-}
-
 export function parseTone(text) {
   const parsed = matter(String(text));
   return {
     data: parsed.data ?? {},
     body: parsed.content,
-    sections: sectionNames(parsed.content),
   };
 }
 
@@ -61,7 +47,7 @@ export function validateToneText(slug, text) {
   } catch (error) {
     return [{ id: "tone-parse", message: `tone frontmatter is not valid YAML: ${error?.message ?? error}` }];
   }
-  const { data, sections } = parsed;
+  const { data } = parsed;
   for (const key of ["author", "slug", "aliases", "source", "updated"]) {
     if (data[key] === undefined || data[key] === null || data[key] === "") {
       problems.push({ id: "tone-frontmatter", message: `missing frontmatter key: ${key}` });
@@ -78,11 +64,6 @@ export function validateToneText(slug, text) {
       problems.push({ id: "tone-aliases", message: "aliases must be a non-empty list" });
     } else if (data.aliases.some((alias) => typeof alias !== "string" || !alias.trim())) {
       problems.push({ id: "tone-aliases", message: "every alias must be a non-empty string" });
-    }
-  }
-  for (const section of TONE_SECTIONS) {
-    if (!sections.includes(section)) {
-      problems.push({ id: "tone-section", message: `missing ## section: ${section}` });
     }
   }
   return problems;

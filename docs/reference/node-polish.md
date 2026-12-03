@@ -12,6 +12,8 @@ Polish may reorganize paragraphs inside one step to explain the material clearly
 
 ## Readability
 
+Remove formulaic phrasing and translationese in the same editing call. Use the selected voice and the surrounding prose to guide those edits.
+
 Use sentence lengths and breaks that fit the meaning and sound natural in Taiwanese Mandarin. Use selective **bold** for key judgments and conditions. Use Markdown tables for comparisons and lookups with shared columns, numbered lists for ordered steps, and descriptive subheadings to break up longer explanations. Pick the format that makes the material easier to scan while preserving the substance and protected structures.
 
 ## Validation and repair
@@ -20,6 +22,8 @@ Use sentence lengths and breaks that fit the meaning and sound natural in Taiwan
 - Numeric drift (a digit value the polish dropped or added) is reported as `numberWarnings` for editorial review. Structural validation determines whether a step needs repair.
 - Unrepaired structural damage marks the node failed. No candidate or plan is replaced for that node; publish is blocked by `output/<node>/polish-state.json`, including with `--force`. Other nodes continue. Existing published articles remain intact.
 - Successful editing writes each `polish.md`, updates the image plan and node title, and invalidates changed articles' quizzes. `publish` then writes the step articles and verifies them.
+
+`--copy` copies originals unchanged and warns that readability and tone were not applied. Use `node` for the shared voice and readability rules. Legacy `draft` and `run` remain available for polish repairs.
 
 ## Debug records
 
@@ -42,12 +46,4 @@ learn/<subject>/output/<node>/polish-runs/<timestamp>-<unique>/
 
 The request contains actual system/user messages, model and generation parameters. Manifests retain usage, attempt count, timing and errors. HTTP retries retain separate responses. Authorization headers and environment files are not recorded. Later runs do not overwrite earlier directories. `prepare --force` and successful publish keep these histories; explicit reset-nodes still deletes generated output.
 
-The report exposes `passes: 1`, `run`, actual `textRequests`, batches, attempts, per-step warnings and failures. `humanize: false` is a compatibility result meaning there is no automatic second call. Legacy node `humanize` metadata and prepare `--humanize`/`--no-humanize` flags have no effect and do not regenerate prose; the CLI warns for these deprecated flags. `--skip-humanize` remains removed.
-
-## Comparison experiment
-
-`node scripts/polish-article.mjs node --subject <s> --node <n> --force --compare-humanize` explicitly adds the old humanizer rewrite for comparison. Requests and per-step outputs are saved under that run's `comparison-*` and `comparison/` paths. The comparison never replaces `polish.md`, plans or published articles. Its failures are reported separately. The normal article and batch commands do not pass this option.
-
-The comparison reports sentences over 30 units, counting each Han character and English word as one unit. Sentence length in the main polish is an editorial judgment.
-
-`--copy` makes no model call and copies originals unchanged, with a warning that readability and tone were not applied. Legacy `draft` and `run` repair modes retain their existing behavior; use `node` for the shared voice and readability rules.
+The report exposes `passes: 1`, `run`, actual `textRequests`, batches, attempts, per-step warnings and failures. The `humanize: false` field is retained for compatibility. Prepare accepts deprecated `--humanize` and `--no-humanize` flags as no-ops and prints a warning. Legacy node `humanize` metadata is ignored.

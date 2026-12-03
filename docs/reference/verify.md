@@ -49,10 +49,10 @@ Exit code: `0` = no failures, `1` = at least one failure, `2` = bad invocation. 
 | `node-tone-type` | node `tone` is a non-empty string when present |
 | `node-tone-unknown` | a node `tone` names an existing `prompts/tones/<slug>.md` file |
 | `node-humanize-type` | node `humanize` is a boolean when present |
-| `tone-registry` | every tone file parses and has the required frontmatter and all seven `##` sections |
+| `tone-parse` | a tone file's YAML frontmatter parses |
 | `tone-slug` | a tone file's frontmatter `slug` equals its filename |
 | `tone-frontmatter` | a tone file declares `author`, `slug`, `aliases`, `source`, `updated` |
-| `tone-section` | a tone file has every required `##` section (人稱與距離, 句子節奏, 轉場與段落開頭, 用詞與簽名詞, 比喻與具體化, 幽默與語氣, 禁止模仿) |
+| `tone-aliases` | a tone file's `aliases` is a non-empty list of non-blank strings |
 | `prerequisites-type` | `prerequisites` is a list when present |
 | `prerequisite-path` | every entry is `learn/<subject>/nodes/<node-id>.md` |
 | `prerequisite-missing` | every referenced node container exists |

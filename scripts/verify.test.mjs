@@ -2444,17 +2444,7 @@ test("a node links at most five blocks", (t) => {
   assert.ok(failures(root).includes("node-blocks-limit"));
 });
 
-const TONE_SECTIONS_FOR_TEST = [
-  "人稱與距離",
-  "句子節奏",
-  "轉場與段落開頭",
-  "用詞與簽名詞",
-  "比喻與具體化",
-  "幽默與語氣",
-  "禁止模仿",
-];
-
-function toneFile({ slug = "gary-chen", sections = TONE_SECTIONS_FOR_TEST } = {}) {
+function toneFile({ slug = "gary-chen" } = {}) {
   return `---
 author: Gary Chen
 slug: ${slug}
@@ -2464,14 +2454,17 @@ source: test
 updated: 2026-11-30
 ---
 
-${sections.map((name) => `## ${name}\n\n規則。\n`).join("\n")}`;
+## 口語
+
+用「你」直接跟讀者說話。
+`;
 }
 
 function addToneNode(root, tone = "gary-chen") {
   update(root, "learn/test/nodes/n1.md", "status: confirmed", `status: confirmed\ntone: ${tone}`);
 }
 
-test("a node tone that points at a valid registry file passes", (t) => {
+test("a node tone that points at a registry file with a custom heading passes", (t) => {
   const root = fixture(t);
   write(root, "prompts/tones/gary-chen.md", toneFile());
   addToneNode(root, "gary-chen");
@@ -2482,14 +2475,6 @@ test("a node tone with no registry file is rejected", (t) => {
   const root = fixture(t);
   addToneNode(root, "gary-chen");
   assert.ok(failures(root).includes("node-tone-unknown"));
-});
-
-test("a tone file missing a required section is rejected", (t) => {
-  const root = fixture(t);
-  const sections = TONE_SECTIONS_FOR_TEST.filter((name) => name !== "句子節奏");
-  write(root, "prompts/tones/gary-chen.md", toneFile({ sections }));
-  addToneNode(root, "gary-chen");
-  assert.ok(failures(root).includes("tone-section"));
 });
 
 test("a tone file whose slug does not match its filename is rejected", (t) => {
@@ -2511,7 +2496,8 @@ source: test
 updated: 2026-11-30
 ---
 
-${TONE_SECTIONS_FOR_TEST.map((name) => `## ${name}\n\n規則。\n`).join("\n")}`,
+用「你」直接跟讀者說話。
+`,
   );
   addToneNode(root, "gary-chen");
   assert.ok(failures(root).includes("tone-frontmatter"));

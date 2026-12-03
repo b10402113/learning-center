@@ -16,8 +16,6 @@ Only structural failures trigger one repair with the same tone, example and prom
 
 Inspect `failed`, `warnings`, `attempts`, `passes: 1` and `run`. Requests, raw responses, snapshots, validation and results live under `output/<node>/polish-runs/<run>/report.json` and adjacent files. Surface this path and warnings. `--copy` calls no model and reports that editing/tone were skipped.
 
-`--compare-humanize` is an explicit experiment. It saves the old second rewrite separately in the run directory; never use it in normal article/batch generation, and never replace the candidate with its comparison output. Legacy `humanize` metadata does not enable it.
-
 Legacy repairs retain their original behavior:
 
 ```bash

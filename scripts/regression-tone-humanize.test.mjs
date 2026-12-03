@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { runPolishNode } from "../src/polish-article.mjs";
-import { TONE_SECTIONS } from "../src/tone.mjs";
 import { publishArticles } from "./publish-article.mjs";
-import { applyHumanize, prepareHumanize } from "./humanize-article.mjs";
 import { runChecks } from "./verify.mjs";
 
 process.env.TEXT_API_KEY = "test-key-0123456789abcdef";
@@ -35,7 +33,6 @@ function read(root, relative) {
 }
 
 function toneFile() {
-  const body = TONE_SECTIONS.map((name) => `## ${name}\n\n規則。\n`).join("\n");
   return `---
 author: Gary Chen
 slug: gary-chen
@@ -45,7 +42,8 @@ source: test
 updated: 2026-11-30
 ---
 
-${body}`;
+用「你」直接跟讀者說話。
+`;
 }
 
 function fixture(t) {
@@ -130,7 +128,6 @@ A short lesson.
   write(root, "learn/test/nodes/n1/s1.md", "# Step One\n");
   write(root, "prompts/tones/gary-chen.md", toneFile());
   write(root, "prompts/article.txt", "# System\n\nWrite the article.\n");
-  write(root, ".opencode/skills/zh-tw-humanizer/SKILL.md", "# stub humanizer guide\n案件力度：輕。\n");
   return root;
 }
 
@@ -158,24 +155,20 @@ function simulatePublisher(root) {
   );
 }
 
-function twoPassFetch({ pass1 = (text) => text, pass2 = (text) => text } = {}) {
+function polishFetch() {
   const calls = [];
   const fetch = async (url, init) => {
     const body = JSON.parse(init.body);
     const user = body.messages.find((message) => message.role === "user").content;
-    const isPass2 = !user.includes("<<<PLAN:");
-    calls.push({ pass: isPass2 ? 2 : 1, user });
+    calls.push(user);
     const out = [];
-    if (!isPass2) {
-      const planRe = /<<<PLAN: (.+?)>>>\s*\n([\s\S]*?)\n\s*<<<END-PLAN>>>/g;
-      let match;
-      while ((match = planRe.exec(user))) out.push(`<<<PLAN: ${match[1]}>>>\n${match[2]}\n<<<END-PLAN>>>`);
-    }
-    const stepRe = /<<<STEP: (.+?)>>>\s*\n([\s\S]*?)\n\s*<<<END-STEP>>>/g;
+    const planRe = /<<<PLAN: (.+?)>>>\s*\n([\s\S]*?)\n\s*<<<END-PLAN>>>/g;
     let match;
+    while ((match = planRe.exec(user))) out.push(`<<<PLAN: ${match[1]}>>>\n${match[2]}\n<<<END-PLAN>>>`);
+    const stepRe = /<<<STEP: (.+?)>>>\s*\n([\s\S]*?)\n\s*<<<END-STEP>>>/g;
     while ((match = stepRe.exec(user))) {
-      const transform = isPass2 ? pass2 : pass1;
-      out.push(`<<<STEP: ${match[1]}>>>\n${transform(match[2])}\n<<<END-STEP>>>`);
+      const edited = match[2].replace("奇怪的", "不順的");
+      out.push(`<<<STEP: ${match[1]}>>>\n${edited}\n<<<END-STEP>>>`);
     }
     const content = out.join("\n\n");
     return {
@@ -187,7 +180,7 @@ function twoPassFetch({ pass1 = (text) => text, pass2 = (text) => text } = {}) {
   return { fetch, calls };
 }
 
-test("a fresh node publishes with a tone and the default single-pass polish", async (t) => {
+test("a fresh node publishes with a tone and a single polish call", async (t) => {
   const root = fixture(t);
 
   const prepared = prepareCli(root, ["--tone", "gary-chen"]);
@@ -197,12 +190,10 @@ test("a fresh node publishes with a tone and the default single-pass polish", as
   assert.match(read(root, "learn/test/nodes/n1.md"), /^tone: gary-chen$/m);
 
   simulatePublisher(root);
-  const { fetch, calls } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (text) => text.replace("不順的", "順暢的"),
-  });
+  const { fetch, calls } = polishFetch();
   const polish = await runPolishNode({ root, subject: "test", node: "n1", fetchImpl: fetch });
-  assert.deepEqual(calls.map((call) => call.pass), [1]);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /<<<TONE>>>\s+用「你」直接跟讀者說話。\s+<<<END-TONE>>>/);
   assert.equal(polish.steps[0].status, "polished");
   assert.equal(polish.passes, 1);
   assert.match(polish.steps[0].article, /polish\.md$/);
@@ -216,7 +207,7 @@ test("a fresh node publishes with a tone and the default single-pass polish", as
   assert.equal(verify.pass, true, JSON.stringify(verify.failures, null, 2));
 });
 
-test("--no-humanize publishes pass-1 prose only", async (t) => {
+test("the deprecated --no-humanize flag still publishes through single-pass polish", async (t) => {
   const root = fixture(t);
 
   const prepared = prepareCli(root, ["--no-humanize"]);
@@ -224,44 +215,14 @@ test("--no-humanize publishes pass-1 prose only", async (t) => {
   assert.doesNotMatch(read(root, "learn/test/nodes/n1.md"), /^humanize:/m);
 
   simulatePublisher(root);
-  const { fetch, calls } = twoPassFetch({
-    pass1: (text) => text.replace("奇怪的", "不順的"),
-    pass2: (text) => text.replace("不順的", "順暢的"),
-  });
+  const { fetch, calls } = polishFetch();
   const polish = await runPolishNode({ root, subject: "test", node: "n1", fetchImpl: fetch });
-  assert.deepEqual(calls.map((call) => call.pass), [1]);
+  assert.equal(calls.length, 1);
   assert.equal(polish.humanize, false);
 
   const published = await publishArticles({ root, subject: "test", node: "n1" });
   assert.equal(published.steps[0].status, "published");
   assert.match(read(root, "learn/test/nodes/n1/s1.md"), /不順的文字/);
-  assert.doesNotMatch(read(root, "learn/test/nodes/n1/s1.md"), /順暢的文字/);
-
-  const verify = runChecks({ root, subject: "test" });
-  assert.equal(verify.pass, true, JSON.stringify(verify.failures, null, 2));
-});
-
-test("the legacy manual humanize still prepares and applies on a published fixture", async (t) => {
-  const root = fixture(t);
-  prepareCli(root, ["--no-humanize"]);
-  simulatePublisher(root);
-  const { fetch } = twoPassFetch({ pass1: (text) => text.replace("奇怪的", "不順的") });
-  await runPolishNode({ root, subject: "test", node: "n1", fetchImpl: fetch });
-  await publishArticles({ root, subject: "test", node: "n1" });
-
-  const prepared = prepareHumanize({ root, subject: "test", node: "n1" });
-  assert.equal(prepared.steps[0].status, "ready");
-  assert.equal(existsSync(join(root, "learn/test/output/n1/s1/humanized.md")), true);
-
-  write(
-    root,
-    "learn/test/output/n1/s1/humanized.md",
-    read(root, "learn/test/nodes/n1/s1.md").replace("不順的文字", "更順的文字"),
-  );
-  const applied = applyHumanize({ root, subject: "test", node: "n1", step: "s1" });
-  assert.equal(applied.status, "humanized");
-  assert.match(read(root, "learn/test/nodes/n1/s1.md"), /更順的文字/);
-
   const verify = runChecks({ root, subject: "test" });
   assert.equal(verify.pass, true, JSON.stringify(verify.failures, null, 2));
 });

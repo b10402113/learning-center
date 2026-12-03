@@ -10,7 +10,6 @@ import {
   readToneRegistry,
   resolveToneName,
   setNodeField,
-  TONE_SECTIONS,
 } from "./tone.mjs";
 
 function write(root, relative, content) {
@@ -19,12 +18,7 @@ function write(root, relative, content) {
   writeFileSync(file, content);
 }
 
-function toneDoc({ slug, aliases = ["Alias A"], section = null }) {
-  const sections = TONE_SECTIONS.map((name) =>
-    name === section ? null : `## ${name}\n\n規則。\n`,
-  )
-    .filter(Boolean)
-    .join("\n");
+function toneDoc({ slug, aliases = ["Alias A"] }) {
   return `---
 author: Test Author
 slug: ${slug}
@@ -34,7 +28,8 @@ source: test
 updated: 2026-11-30
 ---
 
-${sections}`;
+用「你」直接跟讀者說話。
+`;
 }
 
 function fixture(t) {
@@ -45,7 +40,7 @@ function fixture(t) {
   return root;
 }
 
-test("registry lists every voice file and resolves slug and alias", (t) => {
+test("registry resolves slugs and aliases for voice files without headings", (t) => {
   const root = fixture(t);
   const registry = readToneRegistry(root);
   assert.deepEqual(registry.entries.map((entry) => entry.slug), ["alpha", "beta"]);
@@ -53,7 +48,7 @@ test("registry lists every voice file and resolves slug and alias", (t) => {
   assert.equal(resolveToneName(root, "alpha"), "alpha");
   assert.equal(resolveToneName(root, "alpha one"), "alpha");
   assert.equal(resolveToneName(root, "BETA B"), "beta");
-  assert.match(loadToneRule(root, "alpha"), /人稱與距離/);
+  assert.equal(loadToneRule(root, "alpha"), "用「你」直接跟讀者說話。");
 });
 
 test("an unknown name fails and lists the available names", (t) => {
@@ -72,19 +67,6 @@ test("an alias that names two authors is ambiguous; other names still resolve", 
   assert.equal(resolveToneName(root, "beta"), "beta");
 });
 
-test("a tone file missing a required section is a registry problem", (t) => {
-  const root = fixture(t);
-  write(
-    root,
-    "prompts/tones/alpha.md",
-    toneDoc({ slug: "alpha", aliases: ["Alpha One"], section: "句子節奏" }),
-  );
-  const registry = readToneRegistry(root);
-  const problem = registry.problems.find((item) => item.slug === "alpha");
-  assert.ok(problem);
-  assert.ok(problem.issues.some((issue) => issue.id === "tone-section" && /missing ## section: 句子節奏/.test(issue.message)));
-});
-
 test("a tone file whose slug does not match its filename is a problem", (t) => {
   const root = fixture(t);
   write(root, "prompts/tones/alpha.md", toneDoc({ slug: "wrong", aliases: ["Alpha One"] }));
@@ -95,8 +77,8 @@ test("a tone file whose slug does not match its filename is a problem", (t) => {
 
 test("an invalid tone file is reported as invalid, not unknown", (t) => {
   const root = fixture(t);
-  write(root, "prompts/tones/alpha.md", toneDoc({ slug: "alpha", aliases: ["Alpha One"], section: "句子節奏" }));
-  assert.throws(() => resolveToneName(root, "alpha"), /invalid[\s\S]*句子節奏/);
+  write(root, "prompts/tones/alpha.md", toneDoc({ slug: "alpha", aliases: [] }));
+  assert.throws(() => resolveToneName(root, "alpha"), /invalid[\s\S]*aliases must be a non-empty list/);
 });
 
 test("planNodeApply skips a written node, rebuilds on a tone change, prepares otherwise", () => {
