@@ -11,6 +11,7 @@ import {
   selectSteps,
 } from "../src/article.mjs";
 import {
+  articleHash,
   jobFiles,
   polishedRecordPath,
   prepareFile,
@@ -19,7 +20,7 @@ import {
 import { runChecks } from "./verify.mjs";
 import { resolveTextModel } from "../src/llm.mjs";
 import { unprovenancedBlocks } from "../src/provenance.mjs";
-import { setStepAuthor, setStepTitle } from "./set-step-title.mjs";
+import { setStepAttribution, setStepTitle } from "./set-step-title.mjs";
 
 function stepAssetsDir(root, { subject, node, step }) {
   return join(root, "learn", subject, "nodes", node, `${step}-assets`);
@@ -89,12 +90,14 @@ export async function publishArticles({ root, subject, node: nodeId, step = null
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, body);
     const compose = readJson(files.compose);
-    setStepAuthor({
+    const polish = readJson(files.polishMeta);
+    setStepAttribution({
       root,
       subject,
       node: nodeId,
       step: entry.id,
       author: compose?.model || resolveTextModel(),
+      polish: polish?.article_sha256 === articleHash(article) && polish.model ? polish : null,
     });
     if (!entry.title) {
       const title = body.split("\n").find((line) => line.trim() !== "")?.replace(/^#\s+/, "").trim();

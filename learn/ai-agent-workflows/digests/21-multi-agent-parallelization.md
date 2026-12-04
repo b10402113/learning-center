@@ -1,9 +1,9 @@
 ---
-source: sources/ai-agent-workflows/20261105/course/21-multi-agent-parallelization.txt
+source: sources/ai-agent-workflows/20261204/course/21-multi-agent-parallelization.txt
 source_type: text
 source_lines: 229
 status: absorbed
-absorbed_at: 2026-11-05
+absorbed_at: 2026-12-04
 created: 2026-11-05
 updated: 2026-11-05
 ---

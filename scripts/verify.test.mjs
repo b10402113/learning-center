@@ -91,6 +91,19 @@ function defaultSteps() {
 `;
 }
 
+test("step polish attribution requires a model and a complete tone snapshot", (t) => {
+  const root = fixture(t);
+  const nodePath = "learn/test/nodes/n1.md";
+  const steps = defaultSteps();
+  write(root, nodePath, nodeFile({ steps: `${steps}    polish_model: "test-model"\n    polish_tone: "retired-tone"\n    polish_tone_name: "Saved Name"\n` }));
+  assert.equal(runChecks({ root, subject: "test" }).pass, true);
+
+  write(root, nodePath, nodeFile({ steps: `${steps}    polish_model: 42\n    polish_tone: "Display Name"\n` }));
+  const result = runChecks({ root, subject: "test" });
+  const failures = result.failures.filter(({ checkId }) => checkId === "step-polish");
+  assert.equal(failures.length, 3);
+});
+
 function defaultBody() {
   return `# Node One
 

@@ -185,6 +185,9 @@ function readStep({ nodesDir, nodeId, entry, order }) {
     title: spec.title || spec.id,
     purpose: spec.purpose || "",
     author: spec.author || null,
+    polishModel: spec.polish_model || null,
+    polishTone: spec.polish_tone || null,
+    polishToneName: spec.polish_tone_name || null,
     sources: (spec.sources || []).map(parseSource),
     blocks: Array.isArray(spec.blocks)
       ? spec.blocks.map((id) => String(id).trim()).filter(Boolean)

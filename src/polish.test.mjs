@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { polishArticle, responseText, unwrapFence } from './polish.mjs';
+import { polishArticle, resolvePolishModel, responseText, unwrapFence } from './polish.mjs';
 
 process.env.TEXT_API_KEY = 'test-key-0123456789abcdef';
-process.env.TEXT_MODEL = 'test-model';
+process.env.TEXT_MODEL = 'test-compose-model';
+process.env.POLISH_MODEL = 'test-polish-model';
 
 const ok = content => ({
   ok: true,
@@ -34,9 +35,18 @@ test('潤飾後回傳模型文字，並正確送出文章', async () => {
   assert.equal(result.text, '這是潤飾後的文章。');
   assert.equal(sent.body.messages[1].content, '這是奇怪的文章。');
   assert.match(sent.body.messages[0].content, /改寫|潤飾/);
-  assert.equal(sent.body.model, 'test-model');
+  assert.equal(sent.body.model, 'test-polish-model');
+  assert.equal(result.model, 'test-polish-model');
   assert.match(sent.url, /\/v1\/chat\/completions$/);
   assert.match(sent.headers.Authorization, /^Bearer test-key/);
+});
+
+test('POLISH_MODEL 未設定或留空時沿用原有的預設順序', () => {
+  const env = { TEXT_MODEL: 'compose-model', OPENAI_TEXT_MODEL: 'legacy-model' };
+  assert.equal(resolvePolishModel(env), 'compose-model');
+  assert.equal(resolvePolishModel({ ...env, POLISH_MODEL: ' ' }), 'compose-model');
+  assert.equal(resolvePolishModel({ OPENAI_TEXT_MODEL: 'legacy-model' }), 'legacy-model');
+  assert.equal(resolvePolishModel({}), 'gpt-4o-mini');
 });
 
 test('額外指令會附加到 system prompt', async () => {

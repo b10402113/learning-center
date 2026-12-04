@@ -8,7 +8,7 @@
  *   node scripts/reset-nodes.mjs --subject <subject> --node <slug> [--node <slug> ...]
  *
  * Add --dry-run to preview. The node container's steps array, purposes, sources,
- * and lesson are kept; titles are removed from the steps array, status returns to
+ * and lesson are kept; titles and attribution are removed, status returns to
  * `confirmed`, and every article becomes an empty skeleton. Generated figures under
  * <step>-assets/ are removed, along with
  * the node's intermediate pipeline artifacts under learn/<subject>/output/
@@ -91,8 +91,8 @@ function setFrontmatterFields(text, fields) {
   return `---\n${block}\n---${text.slice(match[0].length)}`;
 }
 
-/** Remove the publisher-written title and author from every step entry. */
-function stripStepTitles(text) {
+/** Remove the publisher-written title and attribution from every step entry. */
+function stripStepPublicationFields(text) {
   const lines = text.split("\n");
   const fmStart = lines.findIndex((line) => line.trim() === "---");
   const fmEnd = lines.findIndex((line, index) => index > fmStart && line.trim() === "---");
@@ -104,7 +104,7 @@ function stripStepTitles(text) {
   const kept = [];
   for (let index = 0; index < lines.length; index += 1) {
     const insideSteps = index > stepsIndex && index < fmEnd;
-    if (insideSteps && /^\s+(?:title|author):\s*/.test(lines[index])) continue;
+    if (insideSteps && /^\s+(?:title|author|polish_model|polish_tone|polish_tone_name):\s*/.test(lines[index])) continue;
     kept.push(lines[index]);
   }
   return kept.join("\n");
@@ -266,7 +266,7 @@ export function resetNodes({ root = REPO_ROOT, subject, all = false, tier = null
       }
 
       const container = readFileSync(containerPath, "utf8");
-      const reset = labelStepsWithIds(stripStepTitles(container), stepEntries);
+      const reset = labelStepsWithIds(stripStepPublicationFields(container), stepEntries);
       writeFileSync(containerPath, setFrontmatterFields(reset, { status: "confirmed", updated }));
     }
 

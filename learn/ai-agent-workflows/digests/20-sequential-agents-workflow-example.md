@@ -1,9 +1,9 @@
 ---
-source: sources/ai-agent-workflows/20261105/course/20-sequential-agents-workflow-example.txt
+source: sources/ai-agent-workflows/20261204/course/20-sequential-agents-workflow-example.txt
 source_type: text
 source_lines: 253
 status: absorbed
-absorbed_at: 2026-11-05
+absorbed_at: 2026-12-04
 created: 2026-11-05
 updated: 2026-11-05
 ---

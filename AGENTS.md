@@ -131,6 +131,7 @@ Rules:
 
 - `id` equals the filename; `subject` equals the subject argument.
 - `steps` is an ordered array; a planned entry has exactly `id`, `purpose`, `sources`. The compose model decides the H1 from the purpose; `polish-article.mjs node` (or `publish`, as a fallback) adds `title` to the entry, and that title is the article's H1. `publish` also adds optional `author`: the `TEXT_MODEL` recorded by `compose` in `compose.json` (falling back to the current env), so each step records which model wrote its `original.md`.
+- Published steps can record `polish_model` from the successful model request. When a tone was applied, `polish_tone` holds its slug and `polish_tone_name` holds the author name captured during polish. Course-app shows `none` for a recorded polish model without a tone. Copy mode and older articles without a polish record omit all three fields.
 - `purpose` is one short sentence (≤ 120 characters), not an article summary.
 - A `draft` node may have `steps: []`; `confirmed` and `written` need at least one step.
 - The body is `# <title>`, a short `## Lesson`, and a `## Steps` list whose ids and order match the frontmatter. Each link label is the step's `title` once published, and the step `id` while the article is still unwritten. Links are relative to the node file.
@@ -256,7 +257,7 @@ node src/article-cli.mjs image   --subject <s> --node <n> [--step <id>] [--force
 
 ### Batch pipeline
 
-`/batch-nodes` runs Nodes → Article (single-pass polish) → Generate → Quiz, four phases. Flags: `-max-subagents N` (default 3), `-article-per-node`, `-nodes-only`, `-skip-article`, `-skip-polish`, `-skip-images`, `-skip-quiz`, `-tone <slug|alias|none>`, `-force`. Legacy `-no-humanize` is a deprecated no-op; `-skip-humanize` is removed. `-no-images` is removed in favor of `-skip-images`. Use prepare's status to resume; force never rebuilds the confirmed step plan. Failed Article nodes leave Generate/Quiz; failed Generate nodes may still run Quiz. Surface polish warnings and run paths, and preserve successful work.
+`/batch-nodes` runs Nodes → Article (single-pass polish) → Generate → Quiz, four phases. Flags: `-max-subagents N` (default 3), `-article-per-step` (default is one `publisher` per node), `-nodes-only`, `-skip-article`, `-skip-polish`, `-skip-images`, `-skip-quiz`, `-tone <slug|alias|none>`, `-force`. Legacy `-no-humanize` is a deprecated no-op; `-skip-humanize` is removed. `-no-images` is removed in favor of `-skip-images`. Use prepare's status to resume; force never rebuilds the confirmed step plan. Failed Article nodes leave Generate/Quiz; failed Generate nodes may still run Quiz. Surface polish warnings and run paths, and preserve successful work.
 
 ### Quiz generation
 

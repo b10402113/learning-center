@@ -3,6 +3,8 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import matter from "gray-matter";
+import { articleHash } from "../src/article-agent-bridge.mjs";
 import { publishArticles } from "./publish-article.mjs";
 
 function write(root, relative, content) {
@@ -96,6 +98,44 @@ test("publish stamps the compose model as the step author", async (t) => {
   await publishArticles({ root, subject: "test", node: "n1" });
   const node = readFileSync(join(root, "learn/test/nodes/n1.md"), "utf8");
   assert.match(node, /^    author: "test-model"$/m);
+});
+
+test("publish uses the matching step polish record and clears attribution for a later copy", async (t) => {
+  const root = publishFixture(t, { runArticle: markerArticle });
+  const metaPath = "learn/test/output/n1/s1/polish-meta.json";
+  const nodePath = join(root, "learn/test/nodes/n1.md");
+  const stepData = () => matter(readFileSync(nodePath, "utf8")).data.steps[0];
+  write(root, metaPath, JSON.stringify({
+    model: "polish-model",
+    tone: "gary-chen",
+    toneName: "Gary Chen",
+    article_sha256: articleHash(markerArticle),
+  }));
+
+  const publish = () => publishArticles({ root, subject: "test", node: "n1" });
+  await publish();
+  assert.equal(stepData().author, "test-model");
+  assert.equal(stepData().polish_model, "polish-model");
+  assert.equal(stepData().polish_tone, "gary-chen");
+  assert.equal(stepData().polish_tone_name, "Gary Chen");
+
+  rmSync(join(root, metaPath));
+  await publish();
+  assert.equal(stepData().author, "test-model");
+  assert.equal(stepData().polish_model, undefined);
+  assert.equal(stepData().polish_tone, undefined);
+  assert.equal(stepData().polish_tone_name, undefined);
+});
+
+test("publish ignores a polish record for different article content", async (t) => {
+  const root = publishFixture(t, { runArticle: markerArticle });
+  write(root, "learn/test/output/n1/s1/polish-meta.json", JSON.stringify({
+    model: "polish-model",
+    article_sha256: articleHash("different article"),
+  }));
+  await publishArticles({ root, subject: "test", node: "n1" });
+  const node = readFileSync(join(root, "learn/test/nodes/n1.md"), "utf8");
+  assert.equal(matter(node).data.steps[0].polish_model, undefined);
 });
 
 test("publish falls back to the configured text model without a compose record", async (t) => {

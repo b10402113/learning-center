@@ -335,6 +335,7 @@ test("compose replaces code placeholders with verbatim code and provenance", asy
         TEXT_API_KEY: "test-key",
         TEXT_BASE_URL: `http://127.0.0.1:${port}/v1`,
         TEXT_MODEL: "test-model",
+        POLISH_MODEL: "test-polish-model",
         ARTICLE_TEMPERATURE: undefined,
         ARTICLE_REASONING_EFFORT: undefined,
       },
@@ -343,6 +344,7 @@ test("compose replaces code placeholders with verbatim code and provenance", asy
   const report = JSON.parse(stdout);
   assert.equal(report.steps[0].status, "composed");
   assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, "test-model");
   assert.equal(calls[0].temperature, 0.2);
   assert.equal(calls[0].reasoning_effort, "high");
 

@@ -1329,6 +1329,20 @@ function checkNode(report, root, subject, scan, digestInfo, node, stepIndex, nod
         report.fail(file, 1, "step-author", `steps[${index}].author must be a non-empty string when present`);
       }
     }
+    for (const key of ["polish_model", "polish_tone_name"]) {
+      const value = entry[key];
+      if (value !== undefined && (typeof value !== "string" || !value.trim())) {
+        report.fail(file, 1, "step-polish", `steps[${index}].${key} must be a non-empty string when present`);
+      }
+    }
+    if (entry.polish_tone !== undefined || entry.polish_tone_name !== undefined) {
+      if (typeof entry.polish_tone !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.polish_tone)) {
+        report.fail(file, 1, "step-polish", `steps[${index}].polish_tone must be a kebab-case slug when a tone is recorded`);
+      }
+      if (entry.polish_model === undefined || entry.polish_tone_name === undefined) {
+        report.fail(file, 1, "step-polish", `steps[${index}] must record both polish_model and polish_tone_name with polish_tone`);
+      }
+    }
     for (const key of FORBIDDEN_STEP_KEYS) {
       if (entry[key] !== undefined) {
         report.fail(file, 1, "steps-flat", `steps[${index}] must not declare "${key}"`);

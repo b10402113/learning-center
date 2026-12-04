@@ -2,7 +2,7 @@
 name: batch-nodes
 description: Batch-create a subject's node step plans, write their step articles (single-pass polish), render their figures, and generate step quizzes, via parallel subagents. Use when the learner wants to build or resume many nodes in one run.
 disable-model-invocation: true
-argument-hint: "/batch-nodes <subject> [tier<N> | node-id ...] [-max-subagents N] [-article-per-node] [-nodes-only] [-skip-article] [-skip-polish] [-no-humanize] [-skip-images] [-skip-quiz] [-tone <slug|alias|none>] [-force]"
+argument-hint: "/batch-nodes <subject> [tier<N> | node-id ...] [-max-subagents N] [-article-per-step] [-nodes-only] [-skip-article] [-skip-polish] [-no-humanize] [-skip-images] [-skip-quiz] [-tone <slug|alias|none>] [-force]"
 ---
 
 Invoke as `/batch-nodes <subject> [scope] [flags]`.
@@ -15,7 +15,7 @@ Run the normal pipeline — `/nodes` → `/article` (single-pass polish) → `/g
 - `/batch-nodes <subject> tier<N>` — every node under `### Tier <N>` in the roadmap (for example `tier1`, `tier3`).
 - `/batch-nodes <subject> <node-id> [<node-id> ...]` — only the listed nodes.
 - `-max-subagents N` — batch width (default 3).
-- `-article-per-node` — Article dispatches one `publisher` per node instead of one per step, so that subagent writes the node's ready steps in order and `max-subagents` caps nodes in flight rather than steps.
+- `-article-per-step` — Article dispatches one `publisher` per step instead of one per node, so `max-subagents` caps steps in flight rather than nodes. Default is one `publisher` per node, writing that node's ready steps in order.
 - `-nodes-only` — run the Nodes phase and stop.
 - `-skip-article` — skip Article. Generate and Quiz still run against whatever is already on disk.
 - `-skip-polish` — pass `--skip-polish` to prepare, so node polish uses `--copy`. Compose still calls the text model; editing is skipped, and readability/tone warnings must be reported.
@@ -85,7 +85,7 @@ Prereqs: `learn/<subject>/MEMORY.md`, `learn/<subject>/ROADMAP.md`, and `learn/<
 
    `steps[]` is the work: each entry carries `id`, `purpose`, `material`, `original`, `polish`, `plan`, `composeCommand`, and `markCommand`. There is no `title`; the compose model chooses the H1. The top level also carries `polishNodeCommand`, applied `tone`, and compatibility `humanize: false` (no automatic second call). Keep `skipped[]` out of the publisher batch.
 
-   **3b. Dispatch publishers.** Batch the prepared nodes in roadmap order by `max-subagents` and run the batches sequentially. By default one dispatch is one step: one `task` call per ready step in a single message, `subagent_type: publisher`, the [Publisher-prompt](#publisher-prompt) filled in for that step. With `-article-per-node` one dispatch is one node: one `task` call per node carrying that node's ready steps in order. Give a dispatch only the steps it owns — never another node's article, plan, or source material. Inside a dispatch each step curates its material, runs `composeCommand` to write the original, reads it to write the plan, and runs `markCommand` to insert the markers. It never polishes. Wait for every call and record `completed` or `failed`.
+   **3b. Dispatch publishers.** Batch the prepared nodes in roadmap order by `max-subagents` and run the batches sequentially. By default one dispatch is one node: one `task` call per node carrying that node's ready steps in order, `subagent_type: publisher`, the [Publisher-prompt](#publisher-prompt) filled in. With `-article-per-step` one dispatch is one step: one `task` call per ready step in a single message, the [Publisher-prompt](#publisher-prompt) filled in for that step. Give a dispatch only the steps it owns — never another node's article, plan, or source material. Inside a dispatch each step curates its material, runs `composeCommand` to write the original, reads it to write the plan, and runs `markCommand` to insert the markers. It never polishes. Wait for every call and record `completed` or `failed`.
 
    **3c. Node polish.** After every publisher of a node has returned, run that node's `polishNodeCommand` (one call, `--copy` when `-skip-polish` was given). Run it even when one publisher failed: it polishes whichever steps already have an `original.md` and leaves the rest out.
 
@@ -193,7 +193,7 @@ Report back: step count, ordered step ids, skeleton files created, verify exit s
 
 ## Publisher-prompt
 
-Dispatch every call with `subagent_type: publisher`. Fill `<NODE-ID>`, `<SUBJECT>`, and one block per step the dispatch owns — one step by default, every ready step of the node with `-article-per-node` — from `prepare`'s `steps[]`. Never include another node's content.
+Dispatch every call with `subagent_type: publisher`. Fill `<NODE-ID>`, `<SUBJECT>`, and one block per step the dispatch owns — every ready step of the node by default, one step with `-article-per-step` — from `prepare`'s `steps[]`. Never include another node's content.
 
 ```
 Curate the material and write the image plan for every step below, then compose, mark, and polish. Node: <SUBJECT>/<NODE-ID>.

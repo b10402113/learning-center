@@ -22,6 +22,7 @@ Use sentence lengths and breaks that fit the meaning and sound natural in Taiwan
 - Numeric drift (a digit value the polish dropped or added) is reported as `numberWarnings` for editorial review. Structural validation determines whether a step needs repair.
 - Unrepaired structural damage marks the node failed. No candidate or plan is replaced for that node; publish is blocked by `output/<node>/polish-state.json`, including with `--force`. Other nodes continue. Existing published articles remain intact.
 - Successful editing writes each `polish.md`, updates the image plan and node title, and invalidates changed articles' quizzes. `publish` then writes the step articles and verifies them.
+- `polish-meta.json` records the model, applied tone, and article hash for each edited step. Publish uses the matching record to write the step's attribution. Copy mode clears the record.
 
 `--copy` copies originals unchanged and warns that readability and tone were not applied. Use `node` for the shared voice and readability rules. Legacy `draft` and `run` remain available for polish repairs.
 

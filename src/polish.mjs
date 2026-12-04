@@ -128,6 +128,10 @@ function redact(message, secrets) {
   return text.length > 400 ? `${text.slice(0, 400)}…` : text;
 }
 
+export function resolvePolishModel(env = process.env) {
+  return env.POLISH_MODEL?.trim() || env.TEXT_MODEL || env.OPENAI_TEXT_MODEL || 'gpt-4o-mini';
+}
+
 /**
  * Polish one article with one LLM call.
  *
@@ -138,7 +142,7 @@ function redact(message, secrets) {
  * @param {string} [args.outputRoot]   where to save run files (default ./output)
  * @param {boolean} [args.save]        write original.md/polished.md/manifest.json (default true)
  * @param {string} [args.outFile]      also write the polished text here
- * @returns {Promise<{text: string, article: string|null, manifest: string|null}>}
+ * @returns {Promise<{text: string, model: string, article: string|null, manifest: string|null}>}
  */
 export async function polishArticle(args, root = process.cwd(), injected = {}) {
   if (typeof args?.articleText !== 'string') args = { ...args, articleText: '' };
@@ -151,7 +155,7 @@ export async function polishArticle(args, root = process.cwd(), injected = {}) {
 
   const apiKey = process.env.TEXT_API_KEY || process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error('請在 .env 設定 TEXT_API_KEY');
-  const model = process.env.TEXT_MODEL || process.env.OPENAI_TEXT_MODEL || 'gpt-4o-mini';
+  const model = resolvePolishModel();
   const baseUrl = process.env.TEXT_BASE_URL || process.env.OPENAI_BASE_URL || '';
   const temperature = Number(process.env.POLISH_TEMPERATURE ?? 0.3);
   const timeoutMs = Number(process.env.POLISH_TIMEOUT_MS || 600000);
@@ -272,5 +276,5 @@ export async function polishArticle(args, root = process.cwd(), injected = {}) {
     await fs.mkdir(path.dirname(path.resolve(args.outFile)), { recursive: true });
     await fs.writeFile(args.outFile, `${polished}\n`, 'utf8');
   }
-  return { text: polished, article, manifest: out ? path.join(out, 'manifest.json') : null };
+  return { text: polished, model, article, manifest: out ? path.join(out, 'manifest.json') : null };
 }

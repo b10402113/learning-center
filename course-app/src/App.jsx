@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import learningCenterMark from "./assets/learning-center-mark.webp";
 import subjectsIndex from "./data/subjects.json";
 import Sidebar, { SidebarDrawer } from "./components/Sidebar.jsx";
 import ContextRail from "./components/ContextRail.jsx";
@@ -9,7 +10,6 @@ import SubjectOverview from "./components/SubjectOverview.jsx";
 import BlockView from "./components/BlockView.jsx";
 import BlockModal from "./components/BlockModal.jsx";
 import BlocksIndex from "./components/BlocksIndex.jsx";
-import PixelMark from "./components/PixelMark.jsx";
 import { railBlocks } from "./lib/blocks.mjs";
 import { MIN_LOADING_MS, remainingDisplayMs } from "./lib/motion.mjs";
 import {
@@ -665,14 +665,15 @@ export default function App() {
           <button
             type="button"
             onClick={goHome}
-            className="group flex min-w-0 items-center gap-3 rounded-xl py-1 pr-2 text-left lg:ml-4"
+            className="flex min-w-0 items-center gap-3 rounded-xl py-1 pr-2 text-left lg:ml-4"
           >
-            <span
-              aria-hidden="true"
-              className="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface shadow-soft ring-1 ring-hairline transition-colors group-hover:ring-accent/40"
-            >
-              <PixelMark size={24} />
-            </span>
+            <img
+              src={learningCenterMark}
+              alt=""
+              width={40}
+              height={40}
+              className="size-10 shrink-0"
+            />
             <span className="min-w-0">
               <span className="block truncate font-label text-[0.98rem] font-semibold tracking-[-0.2px] text-ink">
                 Learning Center

@@ -17,7 +17,7 @@ import {
 } from "./polish-article.mjs";
 
 process.env.TEXT_API_KEY = "test-key-0123456789abcdef";
-process.env.TEXT_MODEL = "test-model";
+process.env.POLISH_MODEL = "test-model";
 
 function write(root, relative, content) {
   const file = join(root, relative);
@@ -845,6 +845,14 @@ test("node polish injects the node's tone rule into pass 1", async () => {
   assert.match(calls[0].user, /<<<TONE>>>[\s\S]*<<<END-TONE>>>/);
   assert.match(calls[0].user, /人稱與距離/);
   assert.ok(report.steps.every((step) => step.status === "polished"));
+  const meta = JSON.parse(readFileSync(join(root, "learn/demo/output/gamma/a/polish-meta.json"), "utf8"));
+  assert.deepEqual(meta, {
+    model: "test-model",
+    tone: "gary-chen",
+    toneName: "Test",
+    article_sha256: sha256(readFileSync(polishPath(root, "a"), "utf8")),
+  });
+  assert.doesNotMatch(readFileSync(join(root, "learn/demo/nodes/gamma.md"), "utf8"), /polish_model:/);
 });
 
 test("node polish leaves out the tone block for a node without a tone", async () => {
@@ -854,10 +862,16 @@ test("node polish leaves out the tone block for a node without a tone", async ()
   await runPolishNode({ root, subject: "demo", node: "gamma", fetchImpl: fetch });
 
   assert.doesNotMatch(calls[0].user, /<<<TONE>>>/);
+  const meta = JSON.parse(readFileSync(join(root, "learn/demo/output/gamma/a/polish-meta.json"), "utf8"));
+  assert.equal(meta.model, "test-model");
+  assert.equal(meta.tone, undefined);
+  assert.equal(meta.toneName, undefined);
 });
 
 test("node polish --copy on a toned node warns that the tone is not applied", async () => {
   const root = nodeFixture({ tone: "gary-chen" });
+  const metaPath = "learn/demo/output/gamma/a/polish-meta.json";
+  write(root, metaPath, JSON.stringify({ model: "previous-model", tone: "gary-chen", toneName: "Test" }));
   const { fetch, calls } = nodeFetch({
     transformArticle: () => {
       throw new Error("copy mode must not call the text model");
@@ -869,6 +883,7 @@ test("node polish --copy on a toned node warns that the tone is not applied", as
   assert.equal(calls.length, 0);
   assert.match(report.warning, /tone.*NOT applied/i);
   assert.ok(report.steps.every((step) => step.status === "copied" && step.toneSkipped === true));
+  assert.equal(existsSync(join(root, metaPath)), false);
 });
 
 test("run polish warns on a toned node and still completes", async () => {

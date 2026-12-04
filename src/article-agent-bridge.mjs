@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, relative } from "node:path";
 import { inferSourceLanguage, inferSourceType } from "./source-material.mjs";
 
@@ -46,6 +47,7 @@ export function jobFiles(root, { subject, node, step }) {
     material: join(dir, "material.json"),
     original: join(dir, "original.md"),
     polish: join(dir, "polish.md"),
+    polishMeta: join(dir, "polish-meta.json"),
     humanized: join(dir, "humanized.md"),
     humanizedPlan: join(dir, "humanized.plan.json"),
     plan: stepPlanPath(root, { subject, node, step }),
@@ -64,6 +66,10 @@ export function prepareFile(root, subject, node) {
 
 export function polishedRecordPath(root, { subject, node, step }) {
   return join(outputDir(root, subject), "polished", node, `${step}.json`);
+}
+
+export function articleHash(text) {
+  return createHash("sha256").update(String(text)).digest("hex");
 }
 
 export function buildBrief(entry, context = {}) {

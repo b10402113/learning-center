@@ -1,18 +1,18 @@
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { hasArticleBody, readNode, selectSteps } from "./article.mjs";
 import {
+  articleHash as sha256,
   jobFiles,
   normalizeStepPlan,
   polishedRecordPath,
   readJson,
   readStepPlan,
+  writeJson,
 } from "./article-agent-bridge.mjs";
-import { polishArticle } from "./polish.mjs";
-import { resolveTextModel } from "./llm.mjs";
-import { setStepTitle } from "../scripts/set-step-title.mjs";
-import { loadToneRule } from "./tone.mjs";
+import { polishArticle, resolvePolishModel } from "./polish.mjs";
+import { setStepAttribution, setStepTitle } from "../scripts/set-step-title.mjs";
+import { loadTone } from "./tone.mjs";
 
 const MARKER = /^[ \t]*<!--\s*image:(\d+)\s*-->[ \t]*$/gm;
 const IMAGE_LINE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
@@ -36,9 +36,7 @@ const ANCHOR_TOKEN = (index) => `${ANCHOR_PREFIX}${index}}}`;
 const PROTECT_NOTE =
   "文中出現 {{POLISH_KEEP_N}} 或 {{POLISH_ANCHOR_N}} 這種標記時，原樣保留在原本位置，不要改寫、刪除、複製或移動。";
 
-export function sha256(text) {
-  return createHash("sha256").update(String(text)).digest("hex");
-}
+export { sha256 };
 
 function fenceEnd(lines, start, width, marker) {
   const closing = new RegExp(`^[ \\t]*\\${marker}{${width},}[ \\t]*$`);
@@ -382,7 +380,7 @@ async function polishProse({ article, plan, instruction, fetchImpl, root }) {
       anchorTokensIntact(result.text, anchors.tokens);
       const next = withTrailingNewline(article, anchors.restore(restore(result.text)));
       validatePolishedArticle({ original: article, next });
-      return { next, attempts: attempt, numberDrift: numberDrift(article, next) };
+      return { next, model: result.model, attempts: attempt, numberDrift: numberDrift(article, next) };
     } catch (error) {
       lastError = error;
     }
@@ -455,8 +453,14 @@ function readPolishedPlan(root, { subject, node, step }) {
   }
 }
 
-function copyDraftAsIs({ files, entry, article, plan, shownPolish, shownPlan, error }) {
+function writePolishCandidate(files, article, attribution = null) {
+  rmSync(files.polishMeta, { force: true });
   writeFileSync(files.polish, article);
+  if (attribution) writeJson(files.polishMeta, { ...attribution, article_sha256: sha256(article) });
+}
+
+function copyDraftAsIs({ files, entry, article, plan, shownPolish, shownPlan, error }) {
+  writePolishCandidate(files, article);
   return {
     id: entry.id,
     title: entry.title,
@@ -527,10 +531,11 @@ async function polishOne({ root, subject, node, entry, force, instruction, fetch
     polished_at: new Date().toISOString(),
     article_sha256: sha256(prose.next),
     changed,
-    model: process.env.TEXT_MODEL || process.env.OPENAI_TEXT_MODEL || "gpt-4o-mini",
+    model: prose.model,
   };
   mkdirSync(dirname(recordPath), { recursive: true });
   writeFileSync(recordPath, JSON.stringify(written, null, 2) + "\n");
+  setStepAttribution({ root, subject, node, step: entry.id, polish: { model: prose.model } });
   const quizPath = join(root, "learn", subject, "nodes", node, `${entry.id}.quiz.json`);
   if (changed && existsSync(quizPath)) rmSync(quizPath, { force: true });
   return {
@@ -589,7 +594,7 @@ export async function runPolishDraft({
   }
 
   if (copy) {
-    writeFileSync(files.polish, article);
+    writePolishCandidate(files, article);
     return {
       id: entry.id,
       title: entry.title,
@@ -632,7 +637,7 @@ export async function runPolishDraft({
     });
   }
 
-  writeFileSync(files.polish, prose.next);
+  writePolishCandidate(files, prose.next, { model: prose.model });
   writeFileSync(files.plan, `${JSON.stringify(planForDisk(rewritten.plan), null, 2)}\n`);
   return {
     id: entry.id,
@@ -817,7 +822,9 @@ export async function runPolishNode({
   log = () => {},
 }) {
   const node = readNode(root, subject, nodeId);
-  const toneRule = loadToneRule(root, node.tone ?? null);
+  const tone = node.tone ? loadTone(root, node.tone) : null;
+  const toneRule = tone?.body.trim();
+  const toneAttribution = toneRule ? { tone: tone.slug, toneName: tone.author } : {};
   const exampleFile = node.tone ? join(root, "prompts", "examples", `${node.tone}.md`) : null;
   const example = exampleFile && existsSync(exampleFile) ? readFileSync(exampleFile, "utf8") : null;
   const allEntries = node.steps ?? [];
@@ -830,7 +837,7 @@ export async function runPolishNode({
     ? { status: "failed", steps: [], requiresWholeNode: true } : null;
   const entries = [];
   const report = { mode: "node", subject, node: nodeId, nodeTitle: node.title ?? null,
-    tone: node.tone ?? null, humanize: false, passes: 1, model: resolveTextModel(),
+    tone: node.tone ?? null, humanize: false, passes: 1, model: resolvePolishModel(),
     batches: 0, steps: [], skipped: [], failed: [] };
   for (const entry of allEntries) {
     if (wanted && !wanted.has(entry.id)) continue;
@@ -932,7 +939,7 @@ export async function runPolishNode({
             if (rawPlan) plan = applyPlanRewrite(rawPlan, entry.plan);
             else planError = "the model did not return this image plan; kept the input plan";
           } catch (error) { planError = error.message; }
-          result[entry.id] = { next, plan, numberDrift: numberDrift(articles[entry.id], next),
+          result[entry.id] = { next, plan, model: reply.model, numberDrift: numberDrift(articles[entry.id], next),
             ...(planError ? { planError } : {}) };
         } catch (error) { result[entry.id] = { error: error.message }; }
       }
@@ -991,7 +998,7 @@ export async function runPolishNode({
       for (const entry of entries) {
         const candidate = candidates.get(entry.id);
         const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
-        writeFileSync(files.polish, candidate.next);
+        writePolishCandidate(files, candidate.next, copy ? null : { model: candidate.model, ...toneAttribution });
         if (!copy) writeFileSync(files.plan, `${JSON.stringify(planForDisk(candidate.plan), null, 2)}\n`);
         if (candidate.next !== entry.article) rmSync(join(root, "learn", subject, "nodes", nodeId, `${entry.id}.quiz.json`), { force: true });
         const title = writeTitle({ root, subject, node: nodeId, step: entry.id });

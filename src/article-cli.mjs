@@ -173,7 +173,7 @@ function prepareArticles({
     for (const { entry } of statuses) {
       writeFileSync(join(root, "learn", subject, "nodes", nodeId, `${entry.id}.md`), "");
       const files = jobFiles(root, { subject, node: nodeId, step: entry.id });
-      for (const key of ["original", "polish", "result", "compose", "blocks", "request", "protected", "translated"]) {
+      for (const key of ["original", "polish", "polishMeta", "result", "compose", "blocks", "request", "protected", "translated"]) {
         rmSync(files[key], { force: true });
       }
     }
@@ -204,6 +204,7 @@ function prepareArticles({
     // any polish.md from an interrupted run is stale: the node polish skips a
     // step that has one, and publish would ship the old prose.
     rmSync(existingFiles.polish, { force: true });
+    rmSync(existingFiles.polishMeta, { force: true });
     if (force) {
       for (const key of ["original", "result", "compose", "blocks", "request", "protected", "translated"]) {
         rmSync(existingFiles[key], { force: true });

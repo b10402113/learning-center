@@ -170,6 +170,11 @@ export default function StepView({
         origin: window.location.href,
       })
     : "";
+  const attribution = [];
+  if (step.author) attribution.push(["初稿模型", step.author]);
+  if (step.hasContent && step.polishModel) {
+    attribution.push(["潤稿模型", step.polishModel], ["語氣", step.polishToneName || "none"]);
+  }
 
   return (
     <div className="w-full">
@@ -225,16 +230,21 @@ export default function StepView({
               <h1 className="mt-3 font-display text-[2rem] font-semibold leading-[1.18] tracking-[-0.5px] text-ink sm:text-[2.5rem]">
                 {step.title}
               </h1>
-              {step.author && (
-                <p className="mt-2.5 font-mono text-[10px] text-ink-soft/80">
-                  模型 {step.author}
-                </p>
-              )}
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               {copyMarkdown && <CopyArticleButton text={copyMarkdown} />}
             </div>
           </div>
+          {attribution.length > 0 && (
+            <ul role="list" className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-ink-soft/80">
+              {attribution.map(([label, value], index) => (
+                <li key={label} className="min-w-0 wrap-anywhere">
+                  {index > 0 && <span aria-hidden="true" className="mr-3 hidden text-hairline sm:inline">·</span>}
+                  {label} {value}
+                </li>
+              ))}
+            </ul>
+          )}
         </header>
 
         <TocDetails

@@ -96,6 +96,10 @@ function applyStepField(text, stepId, key, value) {
   const fieldIndex = lines.findIndex(
     (line, index) => index > start && index < end && fieldPattern.test(line),
   );
+  if (value === null) {
+    if (fieldIndex !== -1) lines.splice(fieldIndex, 1);
+    return lines.join("\n");
+  }
   const fieldLine = `${childIndent}${key}: ${yamlQuote(value)}`;
   if (fieldIndex === -1) lines.splice(start + 1, 0, fieldLine);
   else lines[fieldIndex] = fieldLine;
@@ -133,14 +137,25 @@ export function setStepTitle({ root = REPO_ROOT, subject, node, step, title, fro
   return { status: after === before ? "unchanged" : "updated", node: nodeFile, step, title: resolvedTitle.trim() };
 }
 
-export function setStepAuthor({ root = REPO_ROOT, subject, node, step, author }) {
+export function setStepAttribution({ root = REPO_ROOT, subject, node, step, author, polish }) {
   const nodeFile = join(root, "learn", subject, "nodes", `${node}.md`);
   if (!existsSync(nodeFile)) throw new Error(`node not found: learn/${subject}/nodes/${node}.md`);
-  if (typeof author !== "string" || !author.trim()) throw new Error("author must be a non-empty string");
   const before = readFileSync(nodeFile, "utf8");
-  const after = applyStepField(before, step, "author", author.trim());
+  let after = before;
+  if (author !== undefined) after = applyStepField(after, step, "author", author.trim());
+  if (polish !== undefined) {
+    after = applyStepField(after, step, "polish_model", polish?.model ?? null);
+    after = applyStepField(after, step, "polish_tone", polish?.tone ?? null);
+    after = applyStepField(after, step, "polish_tone_name", polish?.toneName ?? null);
+  }
   if (after !== before) writeFileSync(nodeFile, after);
-  return { status: after === before ? "unchanged" : "updated", node: nodeFile, step, author: author.trim() };
+  return { status: after === before ? "unchanged" : "updated", node: nodeFile, step };
+}
+
+export function setStepAuthor({ author, ...step }) {
+  if (typeof author !== "string" || !author.trim()) throw new Error("author must be a non-empty string");
+  const name = author.trim();
+  return { ...setStepAttribution({ ...step, author: name }), author: name };
 }
 
 async function main() {

@@ -71,6 +71,9 @@ steps:
       - "[[sources/demo/source.txt#L10-L20]]"
   - id: step-one
     title: "Step One"
+    polish_model: "polish-model"
+    polish_tone: "gary-chen"
+    polish_tone_name: "Gary Chen"
     purpose: "First purpose."
     sources:
       - "[[sources/demo/source.txt#L1-L5]]"
@@ -199,6 +202,10 @@ test("reads Markdown nodes and keeps frontmatter step order", () => {
   assert.deepEqual(
     node.steps.map((step) => step.author),
     ["test-model", null]
+  );
+  assert.deepEqual(
+    node.steps.map(({ polishModel, polishTone, polishToneName }) => [polishModel, polishTone, polishToneName]),
+    [[null, null, null], ["polish-model", "gary-chen", "Gary Chen"]]
   );
   assert.equal(node.steps[0].sources[0].label, "source.txt#L10-L20");
   assert.equal(node.steps[0].sources[0].name, "source.txt");
