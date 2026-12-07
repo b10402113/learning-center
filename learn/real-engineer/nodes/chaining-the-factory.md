@@ -24,35 +24,47 @@ prerequisites:
   - learn/real-engineer/nodes/trust-ladder-and-sandbox.md
 steps:
   - id: retro-a-remote-run
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "對遠端 Review Run 做 Retro：把混亂訊號收斂成系統規則"
+    title: "對遠端審查執行 Retro：把重複、消極與打架的訊號收斂成系統規則"
     purpose: "能對一次遠端 review run 做 retro，把重複、消極與互相打架的訊號變成具體的系統規則。"
     sources:
       - "[[sources/real-engineer/20261116/course/081 Retro A Run.en.txt#L1-L29]]"
       - "[[sources/real-engineer/20261116/course/082 Retro A Run Solution.en.txt#L1-L165]]"
       - "[[sources/real-engineer/20261116/supplement/cohort-005-project/AGENTS.md#L1-L19]]"
   - id: explore-before-implement
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "實作前的關鍵門禁：用 Explore 驗證外部回饋並定位程式碼"
+    title: "在進入實作前先 Explore：為外部 Issue 查證事實、定位程式碼與自動去重"
     purpose: "能在實作前用 explore 驗證外部回饋的 claim、找出程式碼位置並查重，再決定是否核准。"
     sources:
       - "[[sources/real-engineer/20261116/course/083 Explore Before You Commit.en.txt#L1-L81]]"
       - "[[sources/real-engineer/20261116/course/084 Explore Before You Commit Solution.en.txt#L1-L121]]"
   - id: chain-explore-to-implement
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "替 Explore 加入 Verdict 判斷，串起端到端自動化"
+    title: "串接整座軟體工廠：用三種 Verdict 讓探索自動走向實作"
     purpose: "能替 explore 加上 easy call、needs a human、blocked 三種 verdict，讓它自己把可做的票交給 implementer。"
     sources:
       - "[[sources/real-engineer/20261116/course/085 Chaining The Whole Factory.en.txt#L1-L41]]"
   - id: run-and-review-the-whole-chain
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "從 Explore 到 Review：軟體工廠全流程串接與驗收實戰"
+    title: "串聯軟體工廠：從 Explore、Implement 到 Review 的全自動流程與驗收"
     purpose: "能說明 implement 自動貼上 review label 後，整條 explore → implement → review 鏈怎麼跑與驗收。"
     sources:
       - "[[sources/real-engineer/20261116/course/085 Chaining The Whole Factory.en.txt#L42-L53]]"
       - "[[sources/real-engineer/20261116/course/086 Chaining The Whole Factory Solution.en.txt#L1-L85]]"
 created: 2026-11-16
-updated: 2026-12-01
+updated: 2026-12-06
 ---
 
 # 把 build 與 review 拆開，串起整條工廠
@@ -63,7 +75,7 @@ updated: 2026-12-01
 
 ## Steps
 
-1. [對遠端 Review Run 做 Retro：把混亂訊號收斂成系統規則](chaining-the-factory/retro-a-remote-run.md)
-2. [實作前的關鍵門禁：用 Explore 驗證外部回饋並定位程式碼](chaining-the-factory/explore-before-implement.md)
-3. [替 Explore 加入 Verdict 判斷，串起端到端自動化](chaining-the-factory/chain-explore-to-implement.md)
-4. [從 Explore 到 Review：軟體工廠全流程串接與驗收實戰](chaining-the-factory/run-and-review-the-whole-chain.md)
+1. [對遠端審查執行 Retro：把重複、消極與打架的訊號收斂成系統規則](chaining-the-factory/retro-a-remote-run.md)
+2. [在進入實作前先 Explore：為外部 Issue 查證事實、定位程式碼與自動去重](chaining-the-factory/explore-before-implement.md)
+3. [串接整座軟體工廠：用三種 Verdict 讓探索自動走向實作](chaining-the-factory/chain-explore-to-implement.md)
+4. [串聯軟體工廠：從 Explore、Implement 到 Review 的全自動流程與驗收](chaining-the-factory/run-and-review-the-whole-chain.md)

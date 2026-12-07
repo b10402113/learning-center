@@ -22,35 +22,47 @@ prerequisites:
   - learn/real-engineer/nodes/choosing-infrastructure.md
 steps:
   - id: improve-codebase-loop
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "設計每日執行的 Codebase 架構改善 Loop：標籤防呆、門檻限制與人類介入時機"
+    title: "設計 Codebase 架構改善 Loop：用標籤、門檻與人工審查控制自動化節奏"
     purpose: "能設計每日跑一次、用 label 與張數門檻防重複開票的 codebase 改善 loop，並決定人在哪一步接手。"
     sources:
       - "[[sources/real-engineer/20261116/course/091 Improve Codebase Architecture.en.txt#L1-L27]]"
       - "[[sources/real-engineer/20261116/course/092 Improve Codebase Architecture Solution.en.txt#L1-L71]]"
   - id: ratchet-loop
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "用棘輪循環逐步升級 Lint 規則到 Strict"
+    title: "設計 Ratchet Loop：用兩桶 Lint 規則與 Merge 事件將代碼庫逐步升級至 Strict"
     purpose: "能設計 ratchet loop，用 merge 事件與兩桶 lint 規則把規則一格格升級到 strict。"
     sources:
       - "[[sources/real-engineer/20261116/course/093 The Ratchet.en.txt#L1-L19]]"
       - "[[sources/real-engineer/20261116/course/094 The Ratchet Solution.en.txt#L1-L55]]"
   - id: morning-rebase
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "設計 Auto Rebase 迴圈：用確定性腳本與 Agent 自動清理過期 PR"
+    title: "設計 Auto Rebase 迴圈：從確定性腳本到 Agent 自動解衝突"
     purpose: "能設計 auto rebase loop：先確定性 rebase，失敗才叫 agent，修不了的 PR 標成 blocked 交回人手。"
     sources:
       - "[[sources/real-engineer/20261116/course/095 The Morning Rebase.en.txt#L1-L19]]"
       - "[[sources/real-engineer/20261116/course/096 The Morning Rebase Solution.en.txt#L1-L95]]"
   - id: slow-query-pull
+    polish_tone_name: "Gary Chen"
+    polish_tone: "gary-chen"
+    polish_model: "google/gemini-3.8-flash"
     author: "google/gemini-3.8-flash"
-    title: "從高頻 Alert 到 Pull Queue：用分組 Runner 與嚴重度門檻控制修復節奏"
+    title: "慢查詢監控：用拉取佇列、分組與嚴重度門檻控制告警節奏"
     purpose: "能把高頻 alert 從 push 改成 pull queue，用分組 runner 與 severity 門檻控制節奏。"
     sources:
       - "[[sources/real-engineer/20261116/course/097 The Slow-Query Monitor.en.txt#L1-L25]]"
       - "[[sources/real-engineer/20261116/course/098 The Slow-Query Monitor Solution.en.txt#L1-L71]]"
 created: 2026-11-16
-updated: 2026-12-01
+updated: 2026-12-06
 ---
 
 # orchestrator 的 loop：改善、ratchet、rebase、慢查詢
@@ -61,7 +73,7 @@ orchestrator 的真正價值是能自己排程：每天起一次 loop、依事�
 
 ## Steps
 
-1. [設計每日執行的 Codebase 架構改善 Loop：標籤防呆、門檻限制與人類介入時機](orchestrator-loops/improve-codebase-loop.md)
-2. [用棘輪循環逐步升級 Lint 規則到 Strict](orchestrator-loops/ratchet-loop.md)
-3. [設計 Auto Rebase 迴圈：用確定性腳本與 Agent 自動清理過期 PR](orchestrator-loops/morning-rebase.md)
-4. [從高頻 Alert 到 Pull Queue：用分組 Runner 與嚴重度門檻控制修復節奏](orchestrator-loops/slow-query-pull.md)
+1. [設計 Codebase 架構改善 Loop：用標籤、門檻與人工審查控制自動化節奏](orchestrator-loops/improve-codebase-loop.md)
+2. [設計 Ratchet Loop：用兩桶 Lint 規則與 Merge 事件將代碼庫逐步升級至 Strict](orchestrator-loops/ratchet-loop.md)
+3. [設計 Auto Rebase 迴圈：從確定性腳本到 Agent 自動解衝突](orchestrator-loops/morning-rebase.md)
+4. [慢查詢監控：用拉取佇列、分組與嚴重度門檻控制告警節奏](orchestrator-loops/slow-query-pull.md)

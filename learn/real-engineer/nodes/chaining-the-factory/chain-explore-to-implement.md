@@ -1,79 +1,81 @@
-# 替 Explore 加入 Verdict 判斷，串起端到端自動化
+# 串接整座軟體工廠：用三種 Verdict 讓探索自動走向實作
 
-在上一篇裡，我們讓 Agent 在 Explore 階段釐清了問題，並產出漂亮的技術報告。
+在軟體工廠裡，探索（Explore）雖然已經能自己跑，但整條流程還是處處要人介入。
 
-但仔細一看，目前的流程其實只走到一半。很多地方還是得靠人工推一把：
+探索結束後，你得手動挑出哪些工單要實作。實作完成開出 Draft PR 後，你又得手動貼上 `agent:review` 標籤。最後，還是得靠你手動點合併。
 
-1. Agent 探索完之後，工程師必須手動挑出哪些票可以進入實作（implement）。
-2. 實作完成並開好 Draft PR 後，又得手動替 PR 貼上 `agent:review` 標籤。
-3. 最後，依然得由人決定要不要把這份 PR 合併。
+這哪叫自動化？老實說一點都不順手。
 
-每一步都要等人類按按鈕，這座軟體工廠就少了一種全自動運轉的暢快感。
+因為你得隨時守在螢幕前盯著，工廠才不會半路熄火。
 
-要解決這個斷點，我們需要補上兩個關鍵的自動化環節：一是實作完成後自動送審，二是最核心的一步——讓 Explore 階段的 Agent 學會自己判斷，哪些票可以直接交給實作。
+想讓工廠真正流暢運轉，必須把兩個環節自動化：實作完成後自動請求審查，以及讓探索 Agent 自行決定哪些工單可以直接送去做。
 
-## 引入串接變更
+## 取得端到端串接的變更
 
-專案裡已經準備好了串接管線的 commit。在本地分支上執行 cherry-pick：
+我們先把準備好的串接提交合併進來。在分支上執行 cherry-pick：
 
 <!-- derived -->
 ```bash
 npm run cherry pick
 ```
 
-在清單中選取 `chain factory end-to-end` 這個 commit。完成後，本地的 `main` 分支就會多出一筆變更。接著把它推送到 GitHub：
+在選單裡挑選 `chain factory end-to-end` 這個提交。這會在本地的 main 分支產生一個新提交，接著把它推送到 GitHub：
 
 <!-- derived -->
 ```bash
 git push
 ```
 
-## 透過三種 Verdict 決定 Issue 走向
+## 替探索加入 Verdict 裁決機制
 
-打開 `agent.explore` 的 Prompt，你會發現裡面多了一個裁決（verdict）步驟。
+打開 `agent:explore` 的提示詞，會看到裡面多了一個叫裁決（verdict）的步驟。
 
-Agent 在分析完 Issue 之後，必須從三種標籤中擇一，工作流程會依此分流：
+系統會幫每個 issue 標記一個狀態，後續的工作流程就照這個狀態分流。
+
+裁決狀態一共有三種：
 
 ![第 1 段配圖](./chain-explore-to-implement-assets/image-1.webp)
 
-- **`easy call`（明確可做）**：該做什麼改動非常清楚，大家都不會有爭議。就算這個 PR 沒有你經手就直接合併，你也完全放心。這類票會直接送進實作。
-- **`needs a human`（需要人工判斷）**：有某些事情必須先由人類定奪。例如資料庫遷移（migration）、命名、政策、取捨平衡，或是 Issue 描述的事實與現況不符。
-- **`blocked`（受阻）**：正在等待外部相依項目，或是卡在只有回報者才知道的關鍵資訊。
+1. **`easy call`（明確無虞）**：改動方向太清楚了，沒人會有意見。就算這個 PR 在你不知情的情況下直接上線，你也完全睡得著。這種工單會直接送給實作 Agent。
+2. **`needs a human`（需要人介入）**：必須先等人拍板。像是資料庫遷移（migration）、改名、商業邏輯調整、規格取捨，或是 issue 的說法根本不成立。
+3. **`blocked`（受阻）**：卡在外部因素。例如在等外部依賴，或是需要回報者提供更多資訊。
 
-這段判斷標準，是引導 Agent 做出正確決策的核心。在實際運作軟體工廠時，你可以微調這些敘述，甚至在 Prompt 裡加上具體範例，示範哪些算是 `easy call`、哪些屬於 `needs a human`。
+這段提示詞非常關鍵。它給了 Agent 做決定的清楚尺標。
 
-## 讓 Explore 自動觸發 Implement
+在實際營運工廠時，你隨時能微調條件。甚至可以在提示詞裡多塞範例，教它哪些情況算 `easy call`，哪些該標為 `needs a human`。
 
-在輸出的 Plan Schema 中，每個 Issue 都會帶上剛才評定出來的標籤。
+## 工作流程如何依裁決流轉
+
+這項判斷會記錄在規劃綱要（plan schema）裡，每個 issue 都會被打上對應標籤。
+
+進到工作流程邏輯，只要偵測到標籤是 `easy call`，系統就知道這件事能直接做，不用問人。
+
+具體動作是：拔掉原本的 `agent:in-progress` 標籤，直接換成 `agent:implement`。
+
+第一段流程就這樣打通了。探索 Agent 只要點頭，就會自動呼叫實作 Agent 動工。
 
 ![第 2 段配圖](./chain-explore-to-implement-assets/image-2.webp)
 
-工作流程會檢查這個標籤：如果標籤是 `easy call`，系統就會認定這題十拿九穩，完全不必先問過人類。
+再來看看實作完成後的串接。
 
-這時工作流程會自動拔掉 Issue 上的 `agent:in-progress`，換上 `agent:implement` 標籤。
+打開 `agent:implement`，裡面多了一個把 PR 送交審查的步驟。它會呼叫 `github.pr.edit`，替該 PR 自動補上 `agent:review` 標籤。
 
-如此一來，Explore 與 Implement 之間的斷點就接上了。只要 Agent 判定沒問題，它就會自己把票推給 Implementer 動工。
+整條管線這下徹底通了：只要工單掛上探索標籤，它就會自己查證、自己做完、再自己送交審查。
 
-## 實作完成後自動送交 Review
+## 從前端回報直接啟動工廠
 
-接通前半段之後，實作結束到審查的交接也補上了自動化。在 `agent.implement` 中多了一個新步驟：將 Draft PR 交給 Reviewer。
+這套機制還結合了一個改動：只要從應用程式裡送出回饋（feedback），新建立的 issue 就會自動掛上 `agent:explore` 標籤。
+
+這代表使用者只要在前端點送出，整座工廠就自己開工了。
+
+你在測試其他功能時順手報個問題，Agent 就會自己把 bug 修掉並開好 PR。你連切換工具的力氣都省了。
 
 ![第 3 段配圖](./chain-explore-to-implement-assets/image-3.webp)
 
-具體做法是呼叫 GitHub API（例如 `github.pr.edit`），自動在剛開好的 PR 上貼上 `agent:review` 標籤。
+現在可以直接在介面上開個 issue 來驗證看看。
 
-到這裡為止，整條管線終於一路暢通。
+我們選個很單純的視覺調整當範例：目前的首頁（landing page）採用置中對齊，看起來有點俗氣，也不夠吸睛，改成靠左對齊會俐落很多。
 
-只要一個 Issue 被貼上 `agent:explore`，Agent 就會一路分析、實作，並在完成時自動送出審查。
+你可以直接用類似的描述送出，或是自己想一個容易通過 `easy call` 門檻的 issue。
 
-## 從使用者回饋直通 PR
-
-這項調整還帶來了一個超棒的副作用：應用程式內送出的任何使用者回饋，在轉成 Issue 時都會自動標上 `agent:explore`。
-
-![第 4 段配圖](./chain-explore-to-implement-assets/image-4.webp)
-
-這代表只要在 App 裡填寫回饋表單，就能直接啟動整座軟體工廠。
-
-平常你在測試其他功能時，一旦發現介面有小問題，順手送出回饋。後台的 Agent 就會默默開始探索、寫程式碼並送出 PR。
-
-你可以現在試著在系統內送出幾筆回饋，親眼看看它如何一路自動推進到 PR。
+按下記錄工單（file issue）的那一秒，整座工廠就會從探索、實作一路狂奔到開出 PR。

@@ -1,127 +1,151 @@
-# 設定 Factory 密鑰、權限與自訂 Agent
+# 設定 Factory 權限、安全邊界與自訂 Coding Agent
 
-要讓軟體工廠在雲端自主運作，不能只靠本機上的互動式 CLI。我們需要把一套由 GitHub Actions 組成的自動化流程放進專案倉庫，讓它在特定事件發生時被喚醒，自動推進探索、實作與審查。
+當軟體工廠從本機終端機搬到 GitHub Actions 上運作時，遊戲規則就全變了。
 
-## 匯入 Factory Workflows
+Agent 不再是你在電腦前手動互動的程式，而是在遠端 CI 伺服器上被事件喚醒的自動化處理程序。
 
-首先執行重設指令，把 factory 需要的 workflow 帶進專案：
+要讓這座工廠順利運轉，關鍵有兩件事：
 
-<!-- source: sources/real-engineer/20261116/course/075 Setting Up Secrets And Permissions.en.txt#L3-L3 -->
+第一，配好權限與金鑰，讓工作流程能自動接力，並跟模型溝通。
+
+第二，守好儲存庫的安全防線，避免外部事件亂觸發流程、燒光你的 CI 額度。
+
+如果你不想用預設的 Claude Code 訂閱，還得知道怎麼在程式碼裡換成自己習慣的 agent。
+
+## 引入 Factory 工作流程與 PAT 串聯機制
+
+在專案目錄下執行重設指令，就能抓取工廠所需的工作流程檔案：
+
+<!-- derived -->
 ```bash
 npm run reset add factory workflows
 ```
 
-這個指令會在 `.github/workflows` 目錄下建立多個 YAML 檔，包含 `explore`、`implement`、`review` 和 `update-branch` 等。每個 workflow 檔案裡都有詳細的註解，說明各自負責的工作。
+這個指令會在 `.github/workflows` 目錄下建立所有流程設定檔。
 
-注意，GitHub Actions 預設都是從倉庫的預設分支（這裡指 `main` 分支）讀取並執行 workflow。所以在測試前，請確保先把重設好的內容推送到 `main` 分支。
+裡面包含 `explore`、`implement`、`review` 和 `update-branch`。每個 YAML 檔案裡都有清楚的註解。
 
-## 建立 Factory PAT
+整座工廠的觸發機制，都是靠「標籤（Label）」來串接：
 
-這些 workflow 的觸發方式主要依賴在 Issue 或 Pull Request 上貼標籤（label）。例如為 Issue 加上探索標籤就會啟動 `explore`，實作完成後，系統應當自動為 PR 貼上審查標籤，進而觸發 `review`。
+在 Issue 貼上標籤會觸發探討（explore）。探討完貼上實作標籤觸發實作（implement）。實作完成後，再自動貼上審查標籤觸發審查（review）。
 
 ![第 1 段配圖](./secrets-labels-and-your-agent-assets/image-1.webp)
 
-這裡有一個關鍵的安全限制：GitHub Actions 執行時自帶的預設權杖（`GITHUB_TOKEN`）完全無法觸發另一個 GitHub Action。這是 GitHub 為了避免大家寫出無窮迴圈而設下的保護機制。但工廠的連鎖反應正需要一個動作去叫起下一個動作，所以我們必須改用個人的存取權杖（Personal Access Token，簡稱 PAT）。
+GitHub Actions 預設會給一個 `GITHUB_TOKEN`，但這個權杖**無法觸發下一個 GitHub Action**。
 
-### 設定細緻權限 Token（Fine-Grained PAT）
+這是 GitHub 刻意做的安全設計，為了防止 workflow 之間互相觸發造成無窮迴圈。
 
-在 GitHub 個人設定中建立 Token：
+但我們的自動化工廠，偏偏需要「一個 Action 跑完自動觸發下一個」。
 
-1. 前往個人頭像選單中的 **Settings**，滑到最底部的 **Developer settings**。
-2. 點選 **Personal access tokens** 底下的 **Fine-grained tokens**。
-3. 點擊 **Generate new token**，名稱可以取名為 `cohort factory token`。
-4. 有效期限建議設為 90 天（Expiration: 90 days）。
-5. 在 Repository access 中選擇 **Only select repositories**，並選取你的專案倉庫（例如 `cohort 005 project`）。
-6. 設定以下權限（Permissions）：
-   - **Actions**：設定為 `Read and write`（允許 workflow 觸發其他 workflow）。
-   - **Issues**：設定為 `Read and write`。
-   - **Pull requests**：設定為 `Read and write`。
-   - **Contents**：設定為 `Read and write`（讓 agent 有權限把程式碼推到分支）。
-   - **Workflows**：設定為 `Read and write`（允許 agent 更新 workflow 檔案本身）。
-   - 其餘所有權限皆保持 `No access`。
-7. 點擊 **Generate token**，並立刻複製產生的權杖字串。
+所以我們必須自己建一組 Personal Access Token（PAT），並在設定裡命名為 `FACTORY_PAT`。
 
-### 存入存放庫密鑰
+### 建立與配置 `FACTORY_PAT`
 
-回到專案倉庫頁面：
+1. 點 GitHub 個人頭像進 **Settings**，拉到最底下的 **Developer settings**。
+2. 選 **Personal access tokens** 裡的 **Fine-grained tokens**，點 **Generate new token**。
+3. 填入 Token 名稱（例如 `cohort factory token`），期限設為 90 天。
+4. 存取範圍選 **Only select repositories**，指定你的專案 repo（例如 `cohort-005-project`）。
+5. 在 **Repository permissions** 裡開啟以下權限，其他都保持 No access：
+   - **Actions**: Read and write（允許觸發其他 Action）
+   - **Issues**: Read and write（讀取與更新 Issue 狀態及標籤）
+   - **Pull requests**: Read and write（建立與管理 PR）
+   - **Contents**: Read and write（允許 Agent 推送程式碼）
+   - **Workflows**: Read and write（允許 Agent 更新 workflow 檔案）
+6. 點 **Generate token** 並複製權杖字串。
+7. 回到專案儲存庫的 **Settings** -> **Secrets and variables** -> **Actions**。
+8. 在 **Repository secrets** 點 **New repository secret**，名稱填 `FACTORY_PAT`（大小寫要完全一致），貼上權杖並儲存。
 
-1. 依序進入 **Settings** -> **Secrets and variables** -> **Actions**。
-2. 在 **Repository secrets** 區塊點擊 **New repository secret**。
-3. 名稱必須完全符合大小寫與底線：`FACTORY_PAT`。
-4. 貼上剛才複製的 Token 並儲存。
+## 配置模型供應商的金鑰
 
-## 守住 Label 安全邊界
+在自己的電腦上跑 agent 時，登入狀態存在本機硬碟裡。
 
-既然工廠流程是由標籤觸發，誰能貼標籤，就決定了誰能啟動 Actions。
+但在遠端 CI 上，必須用環境變數把憑證傳進去。
 
-![第 2 段配圖](./secrets-labels-and-your-agent-assets/image-2.webp)
+如果你使用 Claude Code 的訂閱制方案，可以在本機終端機輸入：
 
-GitHub 的預設權限規定：只有具備該倉庫 **Triage** 角色或更高權限的人才能新增或修改標籤，一般訪客是不能直接貼標籤的。
-
-如果專案是公開倉庫（Public Repo）但沒有要開放給所有人協作，為了避免路過的訪客或機器人大量開單來亂，建議調整倉庫設定：
-- 在 **Issues** 設定中，將建立權限限制為僅限協作者（collaborators only）。
-- 在 **Pull requests** 設定中，同樣限制為僅限協作者。
-
-這樣就能防止不受信任的使用者透過大量開 Issue 或 PR 來消耗運算資源。
-
-## 設定模型 Provider 權杖
-
-Agent 在本機終端機跑時，憑證通常存在自己的電腦裡；但在 GitHub Actions 的遠端伺服器跑時，就必須透過環境變數取得模型供應商的密鑰。
-
-### 情境 A：使用 Claude Code 訂閱制（Subscription）
-
-如果你用 Claude Code 且透過官方訂閱方案付費，可以在本機終端機執行：
-
-<!-- source: sources/real-engineer/20261116/course/075 Setting Up Secrets And Permissions.en.txt#L47-L47 -->
+<!-- derived -->
 ```bash
 claude setup-token
 ```
 
-終端機會顯示一個驗證網址，登入後就能拿到一個有效期限長達一年的 OAuth Token。請完整複製這段字串，並注意不要複製到多餘的換行字元。
+這個指令會產生一組有效期為一年的認證 Token。
 
-接著前往 GitHub 倉庫的 **Repository secrets**，新增名為 `CLAUDE_CODE_OAUTH_TOKEN` 的密鑰並貼上權杖。設定好後，密鑰清單應該要有 `FACTORY_PAT` 和 `CLAUDE_CODE_OAUTH_TOKEN` 這兩項。
+跟著畫面指示在瀏覽器完成登入，需要時把驗證碼貼回終端機。
 
-### 情境 B：使用 API Key 或更換其他 Agent Harness
+產生的 Token 字串非常長。複製時請確認終端機沒有多夾帶換行字元。
 
-若你並非使用 Claude Code 訂閱，而是使用 API Key 計費，或是偏好其他模型與執行環境（Harness），工廠的核心設定集中在 `.sandcastle/common.ts`。
+拿到之後，回到儲存庫的 **Repository secrets**，新增一個名為 `CLAUDE_CODE_OAUTH_TOKEN` 的 Secret 並貼上。
+
+### 費用預算與模型建議
+
+工廠自動化會吃掉大量程式碼上下文。我們設計時，是以 Opus 等級的模型作為基準。
+
+實務上的預算，建議抓在每月 100 美元左右，原本入門課推薦的 20 美元方案在此不太夠用。
+
+另外，GitHub Actions 在公開儲存庫（public repo）提供免費執行額度，所以建議把專案設為公開。
+
+不過專案一旦公開，就必須做好安全邊界管理。
+
+工作流程會依照預設分支（通常是 `main`）的內容執行。測試 Action 前，請確認變更都已推送到 `main`。
+
+## 守住標籤與事件的安全邊界
+
+因為工作流程是看到 Issue 或 PR 被貼上 Label 才啟動的，控制「誰能貼標籤」就是守住你荷包的防線。
+
+GitHub 預設只允許專案裡 **Triage** 角色以上的成員貼標籤，路人是貼不了的。
+
+但為了防止路人或網路爬蟲隨便建立大量 Issue 或 PR 來煩你，建議調整專案權限：
+
+1. 進到儲存庫的 **Settings** -> **General**。
+2. 找到 Issues 設定，把建立權限改成僅限協作者（Collaborators only）。
+3. 找到 Pull Requests 設定，同樣限制為僅限協作者建立。
+
+![第 2 段配圖](./secrets-labels-and-your-agent-assets/image-2.webp)
+
+這樣就能確保只有你跟被授權的團隊，才能啟動工廠流水線。
+
+## 在 `common.ts` 更換成自己的 Coding Agent
+
+工廠定義 Agent 的核心程式碼，放在 `.sandcastle/common.ts`（或 `.sandcastle` 目錄下的共用設定）。
+
+在這個檔案裡，工廠用類似 `sandcastle.claudecode({ ... })` 的方式宣告 Agent，並設定模型與環境變數。
+
+這裡宣告好的實例，會直接注入到 `build`、`explore`、`implement` 等各個工作流程中。
 
 ![第 3 段配圖](./secrets-labels-and-your-agent-assets/image-3.webp)
 
-Sandcastle 支援多種 agent 框架：
-- Claude Code
-- GitHub Copilot
-- OpenAI Codex
-- OpenCode
-- Pi
+Sandcastle 支援很多 Agent 框架（Harness），包含 Claude Code、Codex、OpenCode、Pi 跟 GitHub Copilot。
 
-以 `.sandcastle/common.ts` 為例，我們在這裡定義了整套流程通用的 agent 規格（包含 harness、模型版本與環境參數），並在 `build`、`explore`、`implement` 等 workflow 中反覆引用。如果要調整，要做三個步驟：
+想抽換 Agent，調整步驟主要有四個：
 
-1. **修改 `.sandcastle/common.ts`**：
-   - 如果維持 Claude Code 但改走 API Key，要在所有 workflow 中把環境變數 `CLAUDE_CODE_OAUTH_TOKEN` 改為 `ANTHROPIC_API_KEY`，並在 GitHub Repository secrets 建立對應的 `ANTHROPIC_API_KEY`。
-   - 如果要切換為 Codex，將 harness 改為 `sandcastle.codex`，並設定想用的模型名稱。
-2. **調整 Workflows 安裝步驟**：
-   - 預設的 GitHub Actions workflow 包含安裝 Claude Code 的步驟。如果換成其他 harness（例如 OpenAI Codex），要把所有 workflow YAML 裡的安裝指令換成對應的 CLI 工具。
-3. **更換密鑰與環境變數**：
-   - 將 workflow 內的環境變數名稱改成對應供應商的寫法（如 `OPENAI_API_KEY`）。
-   - 去 GitHub Repository secrets 補上對應的 API 密鑰。
+### 情況一：改用 Anthropic API Key（依用量計費）
 
-如果 Sandcastle 目前還沒內建你想用的 agent 框架，也可以自己寫一個 provider 並發 Pull Request 合併進專案。
+如果不走 Claude 訂閱制 Token，想直接用 Anthropic API Key：
+1. 把各工作流程 YAML 檔裡的 `CLAUDE_CODE_OAUTH_TOKEN` 改成 `ANTHROPIC_API_KEY`。
+2. 在儲存庫的 Repository secrets 裡新增 `ANTHROPIC_API_KEY`。
 
-## 後續課程的程式碼同步方式
+### 情況二：改用 Codex 或其他 Agent
 
-設定好自訂的 agent 與密鑰後，倉庫裡已經有你專屬的修改了。
+以換成 Codex 為例：
+1. **更換 Harness**：在 `common.ts` 裡把宣告改成 `sandcastle.codex`，並設定模型名稱。
+2. **修改安裝步驟**：YAML 流程檔裡有安裝 Claude Code 的步驟（`install Claude Code`），搜尋後全部換成安裝 OpenAI Codex。
+3. **換環境變數金鑰**：在所有工作流程檔案裡，把 `CLAUDE_CODE_OAUTH_TOKEN` 改成 `OPENAI_API_KEY`。
+4. **設定儲存庫金鑰**：在 Repository secrets 新增 `OPENAI_API_KEY`。
 
-在後續單元中，千萬不要再執行 `npm run reset`。`reset` 會把專案徹底重置回檢查點，把你剛設定好的 `common.ts` 和 workflow 全部清掉。
+如果想用 GitHub Copilot，它不能用網頁登入，得建一組帶有「Copilot Requests」權限的 Fine-grained PAT，命名為 `COPILOT_GITHUB_TOKEN`。
 
-![第 4 段配圖](./secrets-labels-and-your-agent-assets/image-4.webp)
+模型可選 `claude-opus-5.5`（需特定付費方案）或方案內附的 `claude-sonnet-4.5`。
 
-之後請改用：
+萬一 Sandcastle 還沒支援你想用的 Agent，它有提供介面讓你自訂 Provider，穩定後還能給官方提 PR。
 
-<!-- derived -->
-```bash
-npm run cherry-pick <slug>
-```
+## 後續課程的程式碼同步規則
 
-`cherry-pick` 只會把該單元的解答變更合併進來，同時保留你現有的設定。如果合併時發生衝突，直接叫 agent 幫忙解衝突就好。
+從這裡開始，repo 裡的設定（包含 `common.ts` 和流程 YAML）都是你自訂的成果，後續章節要好好留著。
 
-確認倉庫密鑰裡有 `FACTORY_PAT` 和模型權杖，而且 `.sandcastle/common.ts` 與 workflow 的環境變數對得起來之後，自動化工廠的環境就全部就緒了。
+請特別注意：**後面章節千萬不要執行 `npm run reset`**。
+
+- `npm run reset` 會重置整個儲存庫，抹掉你的修改，把設定打回預設的 Claude Code。
+- 請一律改用 `npm run cherry-pick`。它只會抓新章節的改動並合進來，保留你的客製設定。
+- 過程中如果遇到衝突（conflicts），可以直接叫本機 Agent 幫忙解。
+
+配好之後，你的儲存庫應該具備 `FACTORY_PAT` 與模型的 API 金鑰，`common.ts` 指向你選的 Agent，流程檔裡的安裝指令與變數名稱也都全部對齊了。

@@ -1,89 +1,128 @@
-# 打造軟體工廠的基礎設施選型：Inngest、Daytona 與 LangFuse 的實戰決策
+# 重構軟體工廠的基礎架構：Inngest、Daytona 與 LangFuse 的真實選型決策
 
-要讓 AI agent 真正幫團隊寫 code，不能只把它當成終端機裡的工具，而是要打造成一條自動運轉的產線。
+當你打算讓 AI Agent 自動讀工單、抓程式碼、改完再送 PR 時，很快就會發現最麻煩的不是寫提示詞，而是後面的基礎架構。
 
-但當你動手把 Linear、GitHub 跟執行環境串在一起時，馬上會碰上一堆基礎設施難題：Linear 發出的 webhook 漏接怎麼辦？一次編輯連發好幾次回合怎麼去重？動輒半小時的任務跑到一半，如果伺服器重新部署，正在跑的任務會不會直接死掉？
+單靠 GitHub Actions 拼湊，或是自己架一台伺服器配 PostgreSQL，遇到極端狀況馬上就會翻車。
 
-這不是理論分析，而是一次真實的架構遷移：把整座軟體工廠從笨重的 GitHub Actions，搬到 Linear、Inngest、Daytona 與 Langfuse 的組合上。
+想打造一座穩固的軟體工廠，必須替三大核心組件找到好解法：負責排程與狀態的編排器（Orchestrator）、跑程式碼的執行環境（Runner），以及記錄過程供日後檢討的可觀測性平台（Observability Platform）。
+
+這是一次把軟體工廠從 GitHub Actions 遷往 Inngest、Daytona 與 LangFuse 的實戰選型紀錄，裡面包含了具體的取捨與踩坑血淚史。
 
 ---
 
-## 調度器要解決的核心問題：為什麼需要 Durable Workflow？
+## 編排器（Orchestrator）：為什麼自架伺服器撐不住？
 
-協調器（調度器）是工廠的心臟，必須扛住這五件事：
+編排器負責協調整個流程。在實戰中，它必須擺平五個麻煩問題：
+
+1. **接住所有事件**：像 Linear 這類工具發 Webhook 來時，編排器必須確保每次變更都有收到並啟動流程。
+2. **處理重複觸發（Deduplication）**：Linear 跟 GitHub 都可能因為網路卡頓重發 Webhook。沒有去重機制，單一工單就會被重複跑好幾次。
+3. **處理死掉的 Agent 與 Runner**：環境當機或 Agent 沒反應時，編排器要能抓逾時並決定要不要重試。
+4. **控制並行數量（Concurrency）**：必須限制同時運作的 Runner 數量，免得 Agent 陷入無窮迴圈把資源耗光。
+5. **掌握目前狀態（State Visibility）**：隨時都要清楚知道流程正停在第幾步。
+
+### 自架伺服器搭配資料庫的代價
+
+要是自己架伺服器配 PostgreSQL 來管狀態，維運包袱全在自己身上：你得自己顧主機的可用性，還得自己寫機制清理卡死的孤兒任務。
+
+除非花時間刻後台介面，否則只能用 SQL 指令配額外的監控工具排查問題，查起來極度痛苦。
+
+最致命的痛點在於**部署衝突**。工廠初期的程式碼會頻繁更新部署。如果伺服器正等著一個跑很久的 Runner，這時候只要重新部署，那個步驟就直接斷線變成孤兒。
+
+### 導入 Inngest 與架構拆分
+
+為了解決這些問題，持久化工作流產品是更好的解法，這裡選用了 Inngest。
+
+Inngest 的免費方案提供每月 50,000 次執行，追蹤紀錄與日誌保留 24 小時。因為後面會接專門的監控平台，24 小時的限制完全能接受。
+
+而且選 Inngest 還有個信任因素——合夥人 Joel 當過 Inngest 的開發者關係工程師，對底層細節摸得很透。
+
+但這時必須搞懂一個關鍵：**Inngest 本身不幫你跑程式碼**。
+
+Inngest 就像大腦跟記憶體，只管狀態調度與事件重試。實際的程式碼必須跑在你自己託管的主機上（走 `serve` 或 `connect` 模式）。
+
+同時，GitHub Token、Linear API Key 這些機密金鑰，也全放在這台主機裡。
 
 ![第 1 段配圖](./worked-decision-end-to-end-assets/image-1.webp)
 
-1. **接住每一次觸發**：Linear 上的工單狀態改動或有人留言，必須確保啟動流程。
-2. **處理重複觸發（Deduplication）**：Linear 和 GitHub 都會重發 webhook，一次改動可能送出好幾個事件，調度器必須自己去重。
-3. **處理異常斷線與逾時**：如果 agent 或 runner 突然掛掉，系統要能感知、計算逾時，並決定要不要重試。
-4. **併發控制（Concurrency）**：限制同時運行的 runner 數量，避免 agent 陷入無窮迴圈，把錢包跟機器打爆。
-5. **掌握當前狀態與視覺化**：清楚知道每一步走到哪裡。
+最後編排器拆成「Inngest + 自架小型 Worker」。這台 Worker 最終架在 Fly.io 上當 Connect Worker。
 
-以前如果用「自架伺服器配 PostgreSQL」，代價高得嚇人：你得自己顧可用性、手寫逾時與清理機制；除非自己刻後台，否則只能用 SQL 慢慢撈狀態。
-
-最致命的是**中途部署（deploy mid run）**。當伺服器重新啟動，那些還在等 runner 回報的長任務，就會瞬間變成沒人管的孤兒。
-
-這正是持久化工作流（Durable Workflow）的強項。選用 Inngest，除了它能搞定去重、重試與併發控制，也是因為合夥人曾在該團隊負責 DevRel，對其可靠度有足夠的信任。
-
-Inngest 的免費額度很寬裕（每月 5 萬次執行），日誌雖然只保留 24 小時，但這塊可以靠外掛的觀測平台補上。
+因為工作流程要打 Git 指令跟動本機檔案，如果丟去 Vercel 或 Cloudflare 這類無伺服器環境，通常拿不到完整的檔案系統支援。
 
 ---
 
-## 關鍵觀念：Inngest 不跑程式碼，自架 Worker 的定位
+## 執行環境（Runner）：三種架構路線與 Daytona 的抉擇
 
-用 Inngest 時要搞清楚：**Inngest 只出大腦管狀態，它本身不會跑你的應用程式碼**。
+搞定編排器後，輪到 Runner 的選型。Runner 是 Agent 抓專案、跑測試、改 code 的沙盒。
+
+Sandcastle 0.12 本身就支援多種環境，候選名單有 Vercel Sandbox、Daytona 跟 Fly.io。
+
+以成本來說，模型的 Token 費遠高於機器費。用訂閱制 Token 的話，每場任務的運算費其實只有幾美分，所以機器單價不是重點，關鍵在於**任務怎麼派發給 Runner**。
+
+這裡有三條路線可以走：
 
 ![第 2 段配圖](./worked-decision-end-to-end-assets/image-2.webp)
 
-你的商業邏輯 code，必須跑在自己託管的機器上。這台伺服器雖然不大，但地位極高，因為所有最敏感的密鑰——GitHub Token、Linear API 金鑰、Webhook Secrets——全都放在這裡。
+* **路線 A：直接在 Worker 上跑 Sandcastle**  
+  讓 Fly.io 上的 Worker 兼差當 Runner。問題是 Agent 任務可能跑長達 60 分鐘；這期間只要重開 Worker，跑到一半的任務就死給你看，Inngest 只能整場重來。初期天天要改版，這樣做只會整死自己。
+* **路線 B：把整個腳本丟進拋棄式沙盒（Throwaway Runner）**  
+  Worker 只負責指派工作，把任務整包丟進獨立的一次性 Runner 跑。這樣隨時部署編排器，都不會動到執行中的任務。代價是這個 Runner 必須拿到 Git 寫入 Token，才能把改動推回 GitHub。
+* **路線 C：使用全託管的套裝 Agent 平台**  
+  像是 Claude Managed Agents 或 Claude Code Cloud。
 
-因此調度層由「Inngest + 一個小型函式宿主」組成。我們把 Connect Worker 架在 Fly.io 上，而不是 Vercel 或 Cloudflare 的 Serverless 容器。原因很單純：這個 Worker 需要完整的 Git 與本地檔案系統，一般 serverless 環境無法支援。
+權衡部署的穩定性後，路線 B 明顯勝出。雖然研究時有人建議串 Tigris 這類儲存工具來防 Token 外洩，但初期架構先求穩，不需要過度工程化。
+
+廠商選擇方面，雖然 Fly.io 配 Worker 最有一致性，但最後挑了 **Daytona**，一部分也是因為手邊剛好有現成額度可用。萬一 Runner 卡死沒反應，就由編排器的逾時機制直接砍掉。
 
 ---
 
-## Runner 選型：為什麼拋棄式沙盒比常駐 Worker 更好？
+## Linear 整合：將 Agent 變成團隊的第一公民
 
-定好了協調器，接下來決定 code 在哪裡跑（Runner）。
+在前端觸發這塊，以前常靠 GitHub 貼標籤來啟動任務，但用起來很不直覺。
 
-目前常見方案有 Vercel Sandbox、Daytona、Fly Machines 等。以 Sandcastle 0.12 來說，它已經支援 Daytona 跟 Vercel。在成本上，模型 Token 的開銷遠大於機器運算費；搭配 Claude 訂閱的話，運算資源每跑一次其實只要幾美分。
+換到 Linear 後，可以把工廠包裝成「Linear Agent App」。在 Linear 的邏輯裡，Agent 就是團隊正式成員，工單可以像派給同事一樣直接 Delegate 給它。
 
-但在架構上，任務該怎麼交給 Runner？主要有三條路：
+大家還能在工單介面按按鈕給反饋，互動起來順暢非常多。
+
+---
+
+## 可觀測性（Observability）：拋棄式沙盒帶來的日誌黑洞
+
+選好編排器與 Runner 後，最容易被遺忘也最致命的環節就是可觀測性。
+
+團隊得看 Linear 的 Session、Inngest Dashboard 跟 Daytona 噴出的日誌。這些數據非常重要；要改進 Agent 的表現，就必須經常覆盤那些成功與失敗的案例。
+
+但**Daytona 的沙盒是用完即丟的**。任務一結束，Runner 立刻銷毀，裡面的日誌全跟著灰飛煙滅。沒接獨立收集機制的話，事後根本沒東西可以覆盤。
 
 ![第 3 段配圖](./worked-decision-end-to-end-assets/image-3.webp)
 
-1. **直接在長駐的 Worker 上跑**：讓掛在 Inngest 旁邊的小伺服器直接執行。但 agent 任務動輒長達 60 分鐘，如果 Worker 在途中重新部署，任務直接中斷，Inngest 只能重來。軟體工廠迭代很快、部署頻繁，這樣做天天在開天窗。
-2. **把整段腳本丟進拋棄式 Runner（Throwaway Runner）**：每次起一個獨立環境。這樣不管調度伺服器怎麼部署，都不會干擾已經在跑的任務。缺點是 Runner 必須拿到有寫入權限的 Token，因為最後得把 code 推回 Git 倉庫。
-3. **用整套打包好的 Agent 平台**：例如 Claude Managed Agents 或 Claude Code Cloud。
+所以外掛可觀測性平台是絕對的剛性需求：
 
-最後選了方案二。雖然曾有人建議用 Tigris 等較複雜的方案來控管權限，但直接用拋棄式環境加上明確的權限切換最乾脆。平台方面，作者挑了 Daytona，順便把過去留下的帳戶額度用掉。
-
-在工單整合上，工廠直接包裝成 Linear Agent App。這讓 agent 成為 Linear 裡的第一等公民，能直接被指派 Issue，徹底取代過去在 GitHub 靠 label 觸發的陽春作法。
+* **LangFuse 免費額度的考驗**：LangFuse Hobby 方案每月提供 50,000 單位與 30 天歷史紀錄。以每天跑 5 到 8 次任務來說，這個額度滿緊繃的，稍微多跑幾次就會撞牆。
+* **自架 vs. 買現成服務**：LangFuse 能自架。如果公司本來就有 Datadog、Grafana 或 Honeycomb，也能把紀錄導過去。但為了趕快上線，初期決定直接花錢買 LangFuse SaaS，省下養資料庫的麻煩。
 
 ---
 
-## 拋棄式沙盒的副作用：日誌消失與 LangFuse 的必要性
+## 落地實作的隱藏考量
 
-選用 Daytona 這類拋棄式沙盒，馬上會帶來一個副作用：**沙盒關閉就銷毀，裡面的 log 跟著蒸發**。
+在拍板整體規格時，還有幾個重要的實作細節要敲定：
+
+* **工廠程式碼放哪裡**：工廠自己的程式碼**不要**跟業務專案塞在同一個 Repository。它應該獨立放在專屬的 Private Repo。因為公司通常有好幾個專案，工廠必須能把不同專案拉進同一個沙盒修改與提交，才不會被單一 Monorepo 綁死。
+* **憑證與無狀態 Worker**：Fly.io 上的 Worker 保持無狀態，長效 Secret 與憑證全靠環境變數注入。Worker 只負責當轉運站，在開拋棄式沙盒時把權限帶進去。
+* **遷移與測試策略**：從原本 GitHub Actions 的舊架構換過來時，不要一口氣全面切換。一個任務一個任務慢慢換，逐步驗證才安全。
+
+---
+
+## 最終架構藍圖
+
+盤點並取捨之後，軟體工廠的最終樣貌長這樣：
 
 ![第 4 段配圖](./worked-decision-end-to-end-assets/image-4.webp)
 
-我們要定期覆盤，分析 agent 每一次的對話與步驟，才能持續改進 prompt。如果只靠 Daytona 的預設機制，沙盒跑完被刪除，軌跡就全沒了，事後根本沒法查。
+* **工單與觸發層**：Linear（透過 Linear Agent App 把任務指派給 Agent）。
+* **狀態與編排層**：Inngest（管重試、去重與事件）+ 架在 Fly.io 的 Connect Worker（處理 Git 與本地檔案）。
+* **隔離執行層**：Daytona（用拋棄式沙盒跑 Sandcastle，避免部署時打斷長任務）。
+* **追蹤與覆盤層**：LangFuse（收集即時日誌與 Token 消耗，解決沙盒銷毀後日誌消失的問題）。
 
-所以，外掛可觀測性（Observability）平台是硬需求。這裡選用 Langfuse：
+把軟體工廠從 GitHub Actions 搬出來，換來的是不再被部署打斷的長任務執行力、清楚的重試機制，以及完整的紀錄追蹤鏈。
 
-* **成本考量**：Langfuse 雲端 Hobby 方案每月提供 5 萬 Units、30 天紀錄。換算下來，每天大概只能支撐 5 到 8 次完整的 agent 任務，額度算緊繃。
-* **因應方式**：如果不想被定價綁住，Langfuse 可以自己開源自架；如果公司本來就有 Datadog、Grafana 或 Honeycomb，也能直接把資料轉過去。為了初期建置速度，這裡選擇直接買單託管版，省去管資料庫的力氣。
-
----
-
-## 架構定案與邊界劃分
-
-收尾時，還有兩個關鍵的結構決定：
-
-* **工廠的程式碼必須獨立於業務專案之外**：軟體工廠是獨立的內部服務，要有能力把多個專案 Repo 同時拉進同一個沙盒。這樣單一 agent 才能處理跨專案改動，而不是被綁死在單一倉庫裡。
-* **機密資訊與狀態分離**：Worker 維持無狀態（Stateless），長效 Secret 集中保管；Runner 只在跑任務時拿到必要的臨時金鑰。
-
-最後整座工廠的藍圖定案：揮別傳統 GitHub Actions，由 **Linear** 負責工單與派工、**Inngest** 充當狀態調度大腦、**Fly.io Connect Worker** 負責安全與環境媒介、**Daytona** 提供獨立隔離的沙盒，再用 **Langfuse** 把拋棄式環境下的日誌全數截留備查。
-
-![第 5 段配圖](./worked-decision-end-to-end-assets/image-5.webp)
+理清這套相依關係後，接下來只要開好 Issue，就能把整套基礎設施一項項架起來了。
