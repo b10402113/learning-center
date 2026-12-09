@@ -1,0 +1,30 @@
+---
+source: sources/data-intensive/20261209/course/Designing Data-Intensive Applications.20.part.txt
+source_type: text
+source_lines: 1486
+part: 20
+status: skipped
+skip_reason: "圖書索引與作者簡介，僅供查閱，非可教學內容"
+created: 2026-12-09
+updated: 2026-12-09
+---
+
+# L1 overview
+- This part is the back matter of the book's index, continuing the alphabetical entry list (starting mid-letter I) and running through letter S. It is a reference index, not prose: each entry lists terms, page numbers, sub-entries, and cross-references, with running page numbers and running headers interleaved.
+- Letter I–K (lines 1–208) cover index terms such as incidents, indexes, isolation levels, joins, JSON, Kafka/Kafka Streams, and key-value stores, with pointers to the chapters that explain them.
+- Letters L–M (lines 209–621) form the longest span, covering leader-based/leaderless replication, linearizability, locks, logs and log-based messaging, LSM-trees, MapReduce, materialization, messaging systems, multi-leader replication, and MVCC.
+- Letters N–R (lines 622–1179) cover networking/NTP, operational/OLTP/OLAP concepts, partitioning, Paxos, percentiles, PostgreSQL, quorums, Raft, replication, and read consistency, among many others.
+- Letter S (lines 1180–1486, to the end) covers schemas and schema evolution, serializability/SSI/2PL, services, shared-nothing architecture, skew, snapshots, Spanner/Spark, SQL, SSTables, and state, closing the index.
+
+# L2 detail
+- `#L1-L128` — Index entries under letter I (continuing from prior part): deriving state from event logs, incidents (cascading failures, leap seconds, data corruption), indexes (B-trees, hash, full-text, geospatial, secondary), integrity, isolation (read committed, snapshot, serializability, 2PL, SSI), and iterative processing.
+- `#L129-L181` — Index entries under letter J: JDBC/JMS/JTA/JVM, JavaScript, Jena, Jepsen, jitter, joins (map-side and reduce-side MapReduce joins, stream joins, sort-merge), JOTM, JSON (Avro/binary variants, schema issues), and Juttle.
+- `#L182-L208` — Index entries under letter K: k-nearest neighbors, Kafka, Kafka Connect, Kafka Streams (fault tolerance, log compaction, offsets), Ketama, key-value stores (hash/key-range partitioning, skew), Kryo, and Kubernetes.
+- `#L209-L392` — Index entries under letter L: lambda architecture, Lamport timestamps, last-write-wins, latency (tail latency), leader-based replication (failover, replication logs, WAL shipping), leaderless replication (quorums, read repair), leap seconds, leases, linearizability (cost, CAP, definition), LinkedIn systems, liveness, LMDB, load, locality, locks, logs (log-based messaging, log-structured storage), LSM-trees, Lucene, and LWW.
+- `#L393-L621` — Index entries under letter M: machine learning, maintainability, many-to-many relationships, MapReduce (map-side/reduce-side, shuffle, workflows), marshalling, MPP, materialization (of intermediate state, materialized views), Maven, Maxwell, mean/median, Memcached, memory, MemSQL, memtable, Merkle trees, Mesos, message-passing, MessagePack, messaging systems (event logs vs brokers), microservices, Microsoft systems, MongoDB, monitoring, monotonic clocks/reads, multi-leader replication, Multi-Paxos, MVCC, mutual exclusion, and MySQL.
+- `#L622-L682` — Index entries under letter N: nanomsg, Narayana, NATS, near-real-time processing, Neo4j, Nephele, netcat, Netflix Chaos Monkey, NAS, network model, networks (congestion, topologies, timeouts, partitions), next-key locking, nodes, noisy neighbors, nonblocking atomic commit, nondeterministic operations, nonfunctional requirements, nonrepeatable reads, normalization, NoSQL, Notation3, npm, and NTP.
+- `#L683-L757` — Index entries under letter O: object-relational mapping, observer pattern, offline systems, offsets, OLAP/OLTP, one-to-many relationships, online systems, Oozie, OpenAPI, OpenStack, operability, operating systems vs databases, operation identifiers, operational transformation, operators, optimistic concurrency control, Oracle, ordering (causal, sequence numbers, total order broadcast), Orleans, outliers, and Oz.
+- `#L758-L915` — Index entries under letter P: package managers, packets, PageRank, paging, ParAccel, parallel execution, Parquet, partial failures/order, partitioning (key ranges, rebalancing, request routing, secondary indexes), Paxos, percentiles, performance, pessimistic concurrency control, phantoms, pickup, Pig, pipelined execution, polyglot persistence, PostgreSQL, predicate locks, predictive analytics, Pregel, primary keys, privacy, probabilistic algorithms, process pauses, producers, programming languages, Prolog, promises, property graphs, Protocol Buffers, provenance, publish/subscribe, and pure functions.
+- `#L916-L947` — Index entries under letter Q: Qpid, quality of service, Quantcast File System, query languages (aggregation pipeline, Cypher, Datalog, MapReduce, SQL), query optimizers, queueing delays (head-of-line blocking), queues, and quorums (consistency limitations, sloppy quorums, monitoring staleness).
+- `#L948-L1179` — Index entries under letter R: R-trees, RabbitMQ, race conditions, Raft, RAID, RAMCloud, RDF, read committed, read repair, read skew, read-after-write consistency, read-modify-write, rebalancing, recency guarantee, recommendation engines, Redis, redundancy, Reed–Solomon codes, relational data model, reliability, RPCs, repeatable reads, replication (leaderless/multi-leader/single-leader topologies), reprocessing data, request routing, response time, REST, RethinkDB, Riak, rollbacks, row-based replication, and rowhammer.
+- `#L1180-L1486` — Index entries under letter S to the end of the part: safety/liveness, Samza, SAP HANA, scalability (scaling out/up), schema-on-read/write, schemas and schema evolution, searches, secondary indexes, sequence number ordering, serializability (serial execution, SSI, 2PL), services/RPCs, shared-nothing architecture, skew, snapshots, snowflake/star schemas, Spanner, Spark, SQL, SQL Server, SSTables, staleness, state (event-sourced, state machine replication), and stdin/stdout.
