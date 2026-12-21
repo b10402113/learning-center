@@ -1,23 +1,30 @@
 ---
-source: "sources/agent-as-service/20261101/5-Wk4 - Closing the Deal/2-1️⃣ The DOTS Framework/index.txt"
+source: sources/agent-as-service/20261221/course/5-Wk4 - Closing the Deal/2-1️⃣ The DOTS Framework/index.txt
 source_type: text
 source_lines: 90
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Course-page companion for the DOTS Framework lesson: introduces Jay's walkthrough of Discovery → Offer → Tailor → Seal with real client-proposal examples.
-- Lists the three learning outcomes: the DOTS framework itself, running a discovery call with the 5WH question framework, and structuring a proposal with the BIT delivery model.
-- Contains the verbatim Discovery Call Prep Prompt (a meta-prompt that asks you numbered questions then writes 5WH questions and a meeting-notes template), plus the resource list and the definition of scope creep.
+- Module 1 page: Jay introduces the DOTS framework (Discovery, Offer, Tailor, Seal) for turning conversations into paying clients.
+- Covers running a discovery call with the 5WH question framework (what, who, where, when, why, how).
+- Covers structuring proposals with the BIT delivery model (Build, Integrate, Tune).
+- Resources: a Discovery Call Prep Prompt that tells the agent to ask preparatory questions and generate 5WH questions plus a notes template.
+- Resources: a discovery-call meeting notes template and a sample proposal slide deck (intro slide, AI agents explainer, BIT framework, anchored per-phase pricing).
+- Tools mentioned: DocuSign, PandaDoc, Fathom, Fireflies.
+- Defines scope creep: clients adding requests beyond the original agreement, usually due to no contract.
 
 # L2 detail
 
-- `#L1-L17` — Page header and summary: robonuggets / 🔶 Agents-as-a-Service / Wk4 | Closing the Deal; "Jay introduces the DOTS framework for turning conversations into paying clients" with real examples from actual client proposals.
-- `#L18-L29` — What You'll Learn: the DOTS framework (Discovery, Offer, Tailor, Seal); how to run a discovery call using the 5WH question framework; how to structure a proposal using the BIT delivery model.
-- `#L30-L81` — Resources: (1) the Discovery Call Prep Prompt, verbatim — "I have a discovery call coming up with a potential client. Ask me numbered questions about their industry, what I know about their business so far, and what I think their problem might be, then write me a list of 5WH questions (what, who, where, when, why, how) I can ask during the call. Also give me a simple meeting notes template I can fill in during the call."; (2) the meeting document template, a 5WH-organized notes capture to pair with an AI note-taking tool; (3) the sample proposal slide deck — company intro slide, AI agents explainer, BIT framework (Build, Integrate, Tune), and a pricing breakdown with anchored rates per phase, PPT available for customization; (4) tools: DocuSign (docusign.com), PandaDoc (pandadoc.com), Fathom (fathom.video), Fireflies (fireflies.ai); terms: scope creep — "when a client keeps adding requests beyond the original agreement, usually because there's no contract."
-- `#L82-L90` — Attachments index: RoboLabs - Sample Intro Pack, Discovery Call Simple Template, RoboLabs - Sample Intro Pack PDF; Back to Course Index.
-
+- `#L1-L12` — Page title and breadcrumb navigation.
+- `#L13-L18` — Module intro: Jay walks through each DOTS phase with real client proposal examples.
+- `#L19-L28` — "What You'll Learn": Discovery/Offer/Tailor/Seal, 5WH discovery calls, BIT proposal structure.
+- `#L29-L44` — Discovery Call Prep Prompt: agent asks numbered questions about industry, known business, suspected problem; outputs 5WH questions and a meeting notes template.
+- `#L45-L56` — Meeting document template description (5WH-organized notes, pair with AI note-taker) and sample proposal deck description (company intro, AI agents explainer, BIT, anchored per-phase pricing; PPT available).
+- `#L57-L74` — Tools mentioned: DocuSign (docusign.com), PandaDoc (pandadoc.com), Fathom (fathom.video), Fireflies (fireflies.ai).
+- `#L75-L81` — Terms used: scope creep definition.
+- `#L82-L90` — Attachments list (RoboLabs Sample Intro Pack, Discovery Call Simple Template, Sample Intro Pack PDF) and back-to-course-index link.

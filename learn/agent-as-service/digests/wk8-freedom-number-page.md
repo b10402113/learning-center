@@ -1,21 +1,28 @@
 ---
-source: "sources/agent-as-service/20261101/9-Wk8 - Expanding Beyond/2-1️⃣ Your Freedom Number/index.txt"
+source: sources/agent-as-service/20261221/course/9-Wk8 - Expanding Beyond/2-1️⃣ Your Freedom Number/index.txt
 source_type: text
 source_lines: 66
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Course page for "1️⃣ Your Freedom Number" (robonuggets, Agents-as-a-Service, Wk8 | Expanding Beyond): Jay helps you calculate the exact monthly income you need — most people have a vague target, and this module makes it concrete and specific.
-- What You'll Learn: calculating the freedom number from actual monthly expenses plus a 30% buffer, the difference between output KPIs (revenue) and input KPIs (actions you control), and reverse-engineering 10K MRR into clients, retainers, and daily actions.
-- Includes a reusable "Freedom Number Calculator Prompt" to send to your agent, plus a Terms Used glossary defining freedom number, MRR (as covered in W1M1), and input vs. output KPI.
+- Lesson 1 page: "Your Freedom Number", where Jay helps calculate the exact monthly income you need.
+- Makes a vague target concrete: actual monthly expenses plus a 30% buffer.
+- Distinguishes output KPIs (revenue, not directly controllable) from input KPIs (actions you control).
+- Reverse-engineers 10K MRR into clients, retainers, and daily/weekly actions.
+- Includes a copy-paste Freedom Number Calculator Prompt: numbered expense questions, freedom number math, client count at current pricing, weekly input KPI, and a 90-day plan.
+- Defines freedom number, MRR (covered in W1M1), and input vs output KPI.
 
 # L2 detail
 
-- `#L1-L29` — Page header and course context: "1️⃣ Your Freedom Number" under robonuggets / 🔶 Agents-as-a-Service / Wk8 | Expanding Beyond; blurb: Jay helps you calculate the exact monthly income you need, making a vague target concrete and specific; What You'll Learn bullets — calculate your freedom number from actual monthly expenses + 30% buffer, the difference between output KPIs (revenue) and input KPIs (actions you control), and how to reverse-engineer 10K MRR into clients, retainers, and daily actions.
-- `#L30-L51` — Resource: "Freedom Number Calculator Prompt" with the framing "Before you scale, know what you're scaling toward." Verbatim-worthy template: "I want to calculate my freedom number and reverse-engineer a plan to get there. Ask me numbered questions about my monthly expenses (housing, food, transport, insurance, subscriptions), my current income, and my AI practice pricing. Then: Calculate my freedom number (total expenses + 30% buffer) / Show me how many clients I need at my current pricing to hit that number / Work backwards to the input KPI I should track weekly (outreach messages, content posts, or calls booked) / Give me a simple 90-day plan with monthly targets."
-- `#L52-L66` — Terms Used glossary: Freedom number — the specific monthly income that covers your lifestyle and makes you feel free to leave your job; MRR (Monthly Recurring Revenue) — already covered in W1M1, the ongoing monthly income from client retainers; Input KPI vs Output KPI — output KPIs are results you can't directly control (revenue), input KPIs are actions you can (emails sent, videos posted); ends with "Back to Course Index".
+- `#L1-L9` — Page title and breadcrumb for Wk8 Lesson 1 "Your Freedom Number".
+- `#L10-L17` — Intro: most people have a vague target; this module makes it concrete and specific.
+- `#L18-L29` — What you'll learn: freedom number from monthly expenses + 30% buffer; output KPIs (revenue) vs input KPIs (actions); reverse-engineer 10K MRR into clients, retainers, daily actions.
+- `#L30-L34` — Resources header: Freedom Number Calculator Prompt; "before you scale, know what you're scaling toward."
+- `#L35-L51` — Prompt text: ask numbered questions about monthly expenses (housing, food, transport, insurance, subscriptions), current income, AI practice pricing; calculate freedom number (expenses + 30% buffer); show clients needed at current pricing; work backwards to weekly input KPI (outreach messages, content posts, calls booked); give a 90-day plan with monthly targets.
+- `#L52-L57` — Terms: freedom number definition (monthly income covering lifestyle that makes leaving your job feel safe); MRR already covered in W1M1.
+- `#L58-L66` — Input vs output KPI definitions (revenue vs emails sent, videos posted) and course index link.

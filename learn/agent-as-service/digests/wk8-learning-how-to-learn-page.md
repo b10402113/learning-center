@@ -1,23 +1,31 @@
 ---
-source: "sources/agent-as-service/20261101/9-Wk8 - Expanding Beyond/3-2️⃣ Learning How to Learn/index.txt"
+source: sources/agent-as-service/20261221/course/9-Wk8 - Expanding Beyond/3-2️⃣ Learning How to Learn/index.txt
 source_type: text
 source_lines: 87
 status: absorbed
-absorbed_at: 2026-11-01
+absorbed_at: 2026-12-21
 supplements:
   - youtube-gemini-summarizer.md#L1
-created: 2026-11-01
-updated: 2026-11-01
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Course page for "2️⃣ Learning How to Learn" (robonuggets, Agents-as-a-Service, Wk8 | Expanding Beyond): Jay covers how to stay current in a fast-moving space without drowning in information.
-- What You'll Learn: what's evergreen (service delivery, relationships) vs. what's not (specific tools), how to set up an AI-powered morning briefing for curated news, and why building more than you consume is the fastest way to actually learn.
-- Resources include two verbatim-worthy prompts — an "AI morning briefing prompt" and a "Book digest prompt" — plus a downloadable Chrome extension ("YT Summarizer") that adds a Gemini button to any YouTube video, with install steps.
+- Lesson 2 page: "Learning How to Learn" — staying current in a fast-moving space without drowning in information.
+- Evergreen (service delivery, relationships) vs not evergreen (specific tools and models).
+- Set up an AI-powered morning briefing for curated news instead of doom-scrolling.
+- Build more than you consume as the fastest way to actually learn.
+- Resources include an AI morning briefing prompt (top 3 AI developments in 24h from X, YouTube, news; relevance to practice; one thing to build), a daily book digest prompt, and a Chrome extension that adds a Gemini button to YouTube videos.
+- Extension install steps: download zip, unzip, open chrome://extensions, enable Developer mode, Load unpacked.
+- Defines evergreen as skills/knowledge valuable regardless of current tools or models.
 
 # L2 detail
 
-- `#L1-L31` — Page header and course context: "2️⃣ Learning How to Learn" under robonuggets / 🔶 Agents-as-a-Service / Wk8 | Expanding Beyond; blurb: Jay covers how to stay current in a fast-moving space without drowning in information; What You'll Learn bullets — evergreen (service delivery, relationships) vs. not evergreen (specific tools), setting up an AI-powered morning briefing for curated news, and why building more than you consume is the fastest way to actually learn; section framing: "Be intentional about how you learn. Set up a daily briefing instead of doom-scrolling."
-- `#L32-L61` — Resource prompts, verbatim-worthy: (1) AI morning briefing prompt — "I want you to be my AI learning assistant. Every morning, I want you to: Find the top 3 AI developments from the last 24 hours (from X, YouTube, and news) / Summarize each in 2-3 sentences / Tell me which ones are relevant to my AI practice and why / Suggest one thing I should build or try based on what's new. My practice focuses on: [DESCRIBE YOUR NICHE]". (2) Book digest prompt — "Give me 3 book recommendations relevant to building an AI services business. For each, give the title, author, and a one-line hook. I'll pick one and you give me a full digest with key takeaways and how it applies to my practice. Do this daily". (3) Chrome extension for YouTube summaries — adds a Gemini button to any YouTube video; one click copies a summary prompt to your clipboard so you get a digest instead of watching the full 20-minute video; install steps: download and unzip the attached zip, open chrome://extensions, enable Developer mode, click "Load unpacked", select the unzipped folder.
-- `#L62-L87` — Terms Used and attachments: Evergreen — skills and knowledge that stay valuable regardless of which tools or AI models are current; Resources/Attachments — "Chrome Extension - YT Summarizer"; ends with "Back to Course Index".
+- `#L1-L9` — Page title and breadcrumb for Wk8 Lesson 2 "Learning How to Learn".
+- `#L10-L21` — Intro: Jay covers staying current without drowning; what you'll learn: evergreen (service delivery, relationships) vs temporary (specific tools), AI morning briefing, building more than consuming.
+- `#L22-L34` — Resources: AI morning briefing prompt; be intentional, replace doom-scrolling with a daily briefing.
+- `#L35-L47` — Morning briefing prompt: top 3 AI developments from last 24 hours from X, YouTube, and news; 2-3 sentence summaries; which are relevant to my AI practice and why; one thing to build or try; niche placeholder.
+- `#L48-L57` — Book digest prompt: 3 daily book recommendations relevant to an AI services business with title, author, one-line hook; pick one for a full digest with takeaways and application to practice.
+- `#L58-L72` — Chrome extension for YouTube summaries: adds a Gemini button that copies a summary prompt to clipboard (digest instead of watching a 20-minute video); install steps: download zip, unzip, chrome://extensions, Developer mode, Load unpacked.
+- `#L73-L87` — Terms: evergreen definition; resources/attachments "Chrome Extension - YT Summarizer"; course index link.

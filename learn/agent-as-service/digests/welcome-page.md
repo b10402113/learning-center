@@ -1,20 +1,25 @@
 ---
-source: "sources/agent-as-service/20261101/1-Welcome to Agents-as-a-Service/index.txt"
+source: sources/agent-as-service/20261221/supplement/1-Welcome to Agents-as-a-Service/index.txt
 source_type: text
 source_lines: 55
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-Course welcome page by Jay (RoboLabs/robonuggets). Frames the promise: "You've been using AI every day but never sold it. That changes here." The course walks through building an AI agent service business from scratch — naming the practice, finding clients, closing deals, delivering results — with a roadmap to $10K MRR, structured as weekly chapters to finish within 60 days.
+- Welcome page of the "Agents-as-a-Service Masterclass" by Jay (robonuggets); assumes the reader already uses AI but has never sold it.
+- Course promises a step-by-step path to an AI agent service: naming the practice, finding clients, closing deals, delivering results, and a roadmap to $10K MRR.
+- Structure: weekly chapters meant to be completed within 60 days; each week has a theme with 3 modules and ends in a shared milestone; milestones are required for the final reward.
+- Icon legend: 🔲 weekly focus, 1️⃣ hands-on lessons, ✅ weekly milestone shared with the community.
+- Bonus tips: mark pages complete with the ✅ button; LYMB cohort members claim their reward via the completion form at the end, which requires submitting each weekly milestone.
 
 # L2 detail
 
-- `#L1-L10` — Title, breadcrumb, and tagline: from daily AI use to selling it as a service.
-- `#L11-L24` — Course promise and "How it works": weekly chapters within 60 days, each week = 1 focus + 3 modules + 1 milestone; milestones are required for the final reward.
-- `#L25-L33` — Icon legend (🔲 focus, 1️⃣ lessons, ✅ milestone) and the "make connections" advice: treat the cohort like university, share learnings.
-- `#L34-L55` — Motivational close ("ahead of 99% of people who talk about AI but never build"), sign-off from Jay, bonus tips on marking pages complete and the LYMB cohort completion form.
+- `#L1-L15` — Page title/breadcrumb and welcome: position the reader as already using AI daily but new to selling it; overview of the course path from naming the practice to $10K MRR.
+- `#L16-L28` — "How it works": weekly chapters to finish within 60 days, 3 modules per week, a milestone at week's end, and milestones required for the final reward.
+- `#L29-L36` — Icon legend for the lesson list: 🔲 focus, 1️⃣ hands-on courses, ✅ weekly milestone.
+- `#L37-L48` — "Make Connections!" reminder: RoboNuggets is like university — connect with others to get more value; encouragement that starting puts you ahead of 99% of people who talk about AI but never build; sign-off from Jay.
+- `#L49-L55` — Bonus tips: mark classroom pages complete via the ✅ button; P.S. for LYMB cohort members to claim their reward through the final completion form and submit weekly milestones; "Back to Course Index" link.

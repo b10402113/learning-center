@@ -1,21 +1,27 @@
 ---
-source: "sources/agent-as-service/20261101/4-Wk3 - Finding Your First Client/3-2️⃣ Warm Outreach/index.txt"
+source: sources/agent-as-service/20261221/course/4-Wk3 - Finding Your First Client/3-2️⃣ Warm Outreach/index.txt
 source_type: text
 source_lines: 85
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Course-page text for lesson "2️⃣ Warm Outreach" (robonuggets / 🔶 Agents-as-a-Service / Wk3): Jay covers reaching people who already know you — the fastest path to a first client.
-- Learning outcomes: build a 50+ contact list from phone/LinkedIn/email, write a sub-50-word message with a clear ask, follow up with intent (two max).
-- Contains the agent prompt for generating a personalized warm outreach message, the message template, the contact-export tool list, and a pointer to the Warm Outreach Skill Kit file for AI agents.
+- Lesson page for "Warm Outreach": reaching out to people who already know you, the fastest path to a first client.
+- Learning outcomes: build a 50+ contact list from phone, LinkedIn, and email; write a message under 50 words with a clear ask; follow up with intent (two follow-ups max).
+- Warm outreach is free, fast, and highest-converting; you only need contacts and 30 minutes a day.
+- Includes an agent prompt that asks numbered questions about your AI practice, who you help, offer, and tone, then drafts an under-50-word message plus a 3–5-day follow-up.
+- Provides a short template: introduced an AI automation business, asks if they know anyone who might benefit, offers to chat, adds an optional website P.S.
+- Resource: Warm Outreach Skill Kit markdown for the agent covering LinkedIn, phone/SMS, and email via Gmail.
+- Contact export tools: Google Contacts CSV (contacts.google.com), LinkedIn Settings > Data Privacy > Get a copy of your data, iPhone Contacts export, Android Contacts export.
 
 # L2 detail
 
-- `#L1-L29` — Title, breadcrumb, and "What You'll Learn": build a list of 50+ contacts from phone, LinkedIn, and email; write a short outreach message under 50 words with a clear ask; follow up with intent (two follow-ups max).
-- `#L30-L64` — "Warm Outreach Message" resource: warm outreach is free, fast, highest conversion, needs only contacts and 30 minutes a day; verbatim agent prompt ("Ask me numbered questions about my AI practice... write me a short outreach message (under 50 words) and a follow-up message for 3-5 days later") and the template — "Hey [Name], Quick one, I've started helping businesses automate their work with AI. Do you know anyone who might benefit from something like this? Happy to chat if you want to know more. Either way, hope you're well! P.S. Also have our website (website.com) if you need more info."
-- `#L65-L85` — Tools for building the contact list: Google Contacts CSV export (contacts.google.com), LinkedIn Export via Settings → Data Privacy → Get a copy of your data, iPhone and Android contacts export links; the Warm Outreach Skill Kit MD is a knowledge file to feed your AI agent (Claude Code etc.) so it can export contacts, write personalized messages, and manage outreach across LinkedIn, phone/SMS, and Gmail; attachment listed as "Warm Outreach Skill MD".
+- `#L1-L19` — Page title, breadcrumbs, summary (Jay covers warm outreach to people who already know you as the fastest path to a first client).
+- `#L20-L37` — "What You'll Learn" items (50+ contacts list, under-50-word message with clear ask, two follow-ups max) and resource recap (free, fast, highest conversion, 30 minutes/day); agent prompt introduction.
+- `#L38-L58` — Agent prompt text and the warm outreach template message with placeholder name, business description, referral ask, chat invitation, and website P.S.
+- `#L59-L79` — Warm Outreach Skill Kit description (knowledge file for Claude Code and similar agents, covering LinkedIn, phone/SMS, Gmail) and contact-list tools with export instructions/links.
+- `#L80-L85` — Resources/attachments reference to the Warm Outreach Skill MD and back-to-course-index link.

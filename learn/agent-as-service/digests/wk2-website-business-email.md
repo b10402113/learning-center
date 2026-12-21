@@ -1,23 +1,33 @@
 ---
-source: "sources/agent-as-service/20261101/3-Wk2 - Going Live/2-1️⃣ Setting Up Your Website + Business Email/2-1️⃣_Setting_Up_Your_Website_+_Business_Email.en.vtt"
+source: sources/agent-as-service/20261221/course/3-Wk2 - Going Live/2-1️⃣ Setting Up Your Website + Business Email/2-1️⃣_Setting_Up_Your_Website_+_Business_Email.en.txt
 source_type: text
-source_lines: 765
+source_lines: 71
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Jay's walkthrough of getting an AI practice's website live and a business email set up. Core mindset: the site doesn't need to be perfect, it just needs to exist — the goal is a shareable URL.
-- Recommends Carrd.co (free, simplest one-pager) or Framer.com (professional templates, ~$15 USD/month for a custom domain), and narrows the site down to three components: tagline, what you do, and a way to reach you.
-- Business email via Google Workspace: a domain email elevates the practice and what you can charge; he recommends setting up two addresses (personal + team@) so the practice looks like it has a team behind it.
+- With a practice name, domain, and logo reserved, the next step is making them real: a live website and a business email.
+- The site does not need to be perfect, only to exist and be iterable; the goal is a shareable URL.
+- Carrd.co is the simplest recommendation for a one-page site with free templates; Framer.com is the more professional option with service-specific templates.
+- Framer can publish a free `framer.website` subdomain, but connecting a custom domain requires a Basic plan at 20 AUD (~15 USD) per month.
+- Every site needs only three components: a tagline (hook), an outcome-focused "what you do", and a visible way to contact you.
+- Google Workspace gives a professional email on your own domain (starting at $4/month, then ~$8.40), with Gmail, Calendar, and Drive, and scales to team members and AI-agent addresses.
+- Set up two addresses: a personal one (`J@yourdomain.com`) and a team one (`team@yourdomain.com`) used as the website contact to project legitimacy.
+- Deliverables: a live website with contact info and a professional business email; the next module starts telling people.
 
 # L2 detail
 
-- `#L1-L85` — Intro and mindset: name, domain, and logo are already done from earlier modules; now "make it real." The site "doesn't need to be perfect, it just needs to exist" because you can always iterate later; the goal is a shareable URL to point people at. Simple is fine — you're not trying to win design awards. A separate lesson exists for building a custom site yourself, but most people should pick a template-based platform.
-- `#L86-L272` — Platform recommendations with a live demo: Carrd.co is "literally the simplest way" to build a one-page site, with free templates you can launch the same day. For more professionalism, Framer.com (used by the instructor, has a monthly fee) has prebuilt templates per service type — he demos typing "tech agency," filtering free templates, previewing, clicking "use for free," editing fields (headline example: "AI solutions for every business"), hiding unneeded sections via right-click, checking tablet/mobile previews, and hitting publish to get a live URL you can send to your phone.
-- `#L273-L352` — Domain options on Framer: a free framer.website subdomain works but "is not as professional" as a proper TLD; connecting an existing domain requires a paid plan — Framer Basic is 20 AUD, roughly 15 USD per month — which he calls a good option given how professional and easily editable the result is.
-- `#L353-L528` — The three components to focus on (since templates come prebuilt): (1) the title/tagline — your hook and the first thing visitors read; examples of sharpening: "AI solutions for content businesses" or "helping companies automate what slows them down"; put a specific industry in the headline if you have one. (2) What you do — frame it as outcome/benefit-based; the RoboLabs example copy is "building AI agents that let you save time, reach more people, and create more," which he explicitly says you can borrow. Start simple and get more specific as you learn what resonates. (3) A way to reach you — contact form, email, or calendar link, made very visible ("let's talk" button at top plus in-page buttons linked to a contact form tied to the business email). That's enough for now; testimonials, case studies, and deeper detail can come later.
-- `#L529-L765` — Business email: starting with Gmail "looks amateur," while name@yourbrand.com elevates the practice and the amount you can charge; it builds trust, separates work from personal accounts, and signals you're serious. Recommends Google Workspace: one business email for $4 the first month, ~$8.40/month after; you get the Google ecosystem (Gmail, Calendar, Drive) on your own domain; it scales — easy to add users when you expand the team and to set up emails for AI agents that act like employees. Recommended setup is two emails: a personal one (e.g. J@yourdomain.com) and a team email (team@yourdomain.com) used as the website contact, which gives visitors the sense the practice has a team behind it even if it's just you plus AI agents. Closes with the module's two deliverables: a live website where people can contact you and a professional email, and a bridge to the next module on telling people about it.
+- `#L1-L4` — Setup context: name, domain, and logo are reserved; this module makes them real. The site does not need to be perfect, just exist, and can be iterated later.
+- `#L5-L13` — The goal is a shareable URL; simple is fine when starting out. A separate lesson covers custom sites, but most people should pick a template platform, ideally Carrd.co for the simplest free one-page site.
+- `#L14-L32` — Framer.com walkthrough: templates for each service type (e.g. "tech agency"), free filter, preview, editing tagline/logo/partner logos, hiding unneeded sections, tablet/mobile preview, and publish. Free `framer.website` subdomain versus a custom domain; Basic plan costs 20 AUD (~15 USD) per month.
+- `#L33-L40` — Focus on three site components. First is the title/tagline as the hook: examples include "AI solutions for every business", "AI solutions for content businesses", and "helping companies automate what slows them down".
+- `#L41-L47` — Second is "what you do", framed around outcomes/benefits (e.g. RoboLabs: AI agents that let you save time, reach more people, and create more). Keep it simple, feel free to borrow the copy, and refine later; introduce the third component, the way to reach you.
+- `#L48-L51` — Third and most important is contact: a contact form, email, or calendar link, made easy and visible (e.g. a "Let's talk" button and contact form linked to the business email). Testimonials, case studies, and more detail can come later.
+- `#L52-L56` — Business email completes legitimacy: starting with Gmail looks amateur, while `name@brand.com` looks professional and supports higher rates and trust.
+- `#L57-L62` — Google Workspace recommendation: $4/month initially then ~$8.40; includes Gmail, Calendar, and Drive on your own domain; easy to add users as the team grows and to create email addresses for AI agents later.
+- `#L63-L68` — Set up two emails: personal (`J@yourdomain.com`) and team (`team@yourdomain.com`). Using the team address as the website contact signals a team behind the agency and adds professionalism and legitimacy.
+- `#L69-L71` — Module deliverables: a live website where people can contact you and a professional email; transition to telling people about it.

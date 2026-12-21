@@ -1,24 +1,32 @@
 ---
-source: "sources/agent-as-service/20261101/3-Wk2 - Going Live/3-2️⃣ Your First Announcement/3-2️⃣_Your_First_Announcement.en.vtt"
+source: sources/agent-as-service/20261221/course/3-Wk2 - Going Live/3-2️⃣ Your First Announcement/3-2️⃣_Your_First_Announcement.en.txt
 source_type: text
-source_lines: 629
+source_lines: 55
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Jay's module on making your first public announcement that you've started an AI practice: LinkedIn post templates plus a strategy for seeding referrals in everyday conversations. Announcing is framed as information dissemination, not bragging — you don't need to be slick, just honest.
-- Three reasons to announce: people can't refer you if they don't know you exist, your network genuinely wants to help, and AI services are among the most in-demand skills right now. LinkedIn is the natural venue; templates (simple / story / casual) can be adapted with any AI model.
-- Conversations are "sometimes even more powerful" than posts: every chat is a chance to plant the seed. Key stat cited: per Harvard Business Review, 84% of B2B decisions start with a referral; referrals convert better than cold outreach, which is "brutal." Minimum for the module: one LinkedIn post and some started conversations.
+- With name, website, and email ready, the next step is telling the world you've started an AI practice.
+- Announcing feels awkward, but it is how opportunities start; you don't need to be cringey, just honest about what you're doing.
+- Why announce: people can't refer you if they don't know you exist; your network sincerely wants to help; the post is information dissemination, not bragging.
+- AI agents and AI solutions are among the most in-demand services; a legitimate, reliable, passionate practice makes the first client easier.
+- LinkedIn is the natural platform for professional conversations; adapt the simple, story-driven, or casual template with your preferred AI model (ChatGPT, Claude, or Gemini).
+- Every casual conversation is an opportunity to plant the idea; if still employed 9-to-5, honestly frame the practice as a side project.
+- Referrals compound; Harvard Business Review reports 84% of B2B decisions start with a referral, not a salesperson or ad, and first clients usually come from the immediate network.
+- Cold outreach is covered in a later module but is brutal and converts worse than referrals; community members also connect and find clients internally, so share wins, learnings, and actions.
+- Minimum action: publish one LinkedIn post and start conversations.
 
 # L2 detail
 
-- `#L1-L112` — Framing and why announce: with a name, website, and email done, it's time to tell people; announcing feels awkward but "this is how opportunities start," and you don't need to be slick ("CLC"), just honest. Reason 1: people can't know — you can't find clients unless you tell them; reason 2: your network wants to help sincerely (friends, former colleagues, LinkedIn connections may know someone who needs exactly what you offer, but they can't refer you if they don't know you've started selling AI solutions); an announcement is information dissemination, not bragging.
-- `#L113-L236` — Continued rationale and LinkedIn choice: AI agents/AI solutions is one of the most in-demand skills and services in the world right now, so being seen as legitimate — and as reliable and sincerely passionate — helps you get your first client. LinkedIn is the natural place because it's the one social platform where professional conversations happen. Send the templates below to your AI model of choice ("LGBT" [transcription artifact for a model], Claude, or Gemini) and adapt. Template 1: a simple announcement — personal news, you started an AI practice, here's the website. Template 2: story-driven — what you've done the past few months, your decision point to turn it into a proper AI solutions agency. Template 3: casual — trying something new, offering AI agents as a service, hoping someone in your network reaches out. Pick the one that feels most like you, customize, hit post.
-- `#L237-L388` — Conversations as announcements: mentioning your practice in conversation is powerful, sometimes more so than a post; every conversation (dinner with friends, a party, catching up with an old friend) is an opportunity to plant the idea. Jay's own story: when establishing his AI solutions practice he casually brought it up among peers and colleagues; because AI is so big and everyone wants to know how it can help their business, they're naturally drawn in — and the difference now is you have a website and a practice to back you up instead of just talking about tools like Claude Code, so you can steer toward potential clients they might know.
-- `#L389-L484` — Side-hustle framing and the referral case: if you still have a corporate job, be honest about it and frame it as a side practice — verbatim-worthy example script: "I've actually started a little practice on the side. Basically, I'm helping businesses with AI automation and AI agent implementation. So it's just something that I'm exploring for now, but it's been really interesting." Referrals compound: the more people who know, the more likely someone thinks of you when an opportunity comes up. Share without asking for anything — you're just sharing what you're up to, now backed by the foundational steps from previous modules.
-- `#L485-L560` — The stat and referral economics: per Harvard Business Review, 84% — almost 9 in 10 — B2B decisions start with a referral, not a salesperson or a Facebook/Meta ad, but a recommendation from someone they trust. Your first clients will come from your immediate network. Cold outreach can produce clients (future module topic) but is "brutal"; conversion data between referrals and cold emails clearly favors referrals. Bottom line: in every casual conversation, professional or otherwise, mention you've started this AI practice to plant the seed that could lead to your best client; referrals aren't nice-to-have, they're how B2B services actually work.
-- `#L561-L629` — Community angle and module minimum: several members of the group have connected and found clients from within the community, which is why Jay encourages sharing wins, learnings, and the course milestones' required actions to build connections and trust. Minimum deliverables for this module: do one LinkedIn post and start some conversations — "you might be surprised at some of the doors that that will open."
+- `#L1-L4` — Module scope: first public announcement that you've started an AI practice, LinkedIn post templates, and seeding referrals in everyday conversations; now that name, website, and email exist, it's time to tell people.
+- `#L5-L12` — Announcing can feel uncomfortable but starts opportunities; no need to be cringey, just honest. Three reasons to announce: nobody can refer you if they don't know you exist, your network wants to help, and the announcement is information dissemination, not bragging.
+- `#L13-L18` — AI agents/AI solutions are in high demand; a legitimate practice plus reliability and sincere passion helps win the first client. LinkedIn is the natural place for professional conversations, with templates to adapt using an AI model of choice.
+- `#L19-L24` — Customize the three templates with ChatGPT/Claude/Gemini: simple personal-news announcement, a story about months of AI work leading to the agency, or a casual "trying something new" post; make it yours and post.
+- `#L25-L33` — Everyday conversations are powerful: dinner with friends, parties, or catching up with an old friend are chances to plant the idea. Jay casually brought up his practice with peers and colleagues; AI interest draws people in, and a real website/practice backs the conversation.
+- `#L34-L42` — If still in a corporate 9-to-5, honestly frame it as a small side practice helping businesses with AI automation and agent implementation; referrals compound, so share without asking for anything, now backed by the foundations built earlier.
+- `#L43-L49` — Harvard Business Review: 84% (almost 9 in 10) of B2B decisions start with a referral, not a salesperson or Facebook/Meta ad. First clients come from the immediate network; cold outreach is brutal and converts worse, so mention the practice in every casual conversation to plant seeds.
+- `#L50-L55` — Referrals are how B2B services actually work; the community has already connected members with clients from within. Share wins, learnings, and milestone actions to build connections and trust; minimum for the module is one LinkedIn post plus starting conversations.

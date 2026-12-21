@@ -1,17 +1,19 @@
 ---
-source: "sources/agent-as-service/20261101/9-Wk8 - Expanding Beyond/5-✅ Milestone- Public Commitment/index.txt"
+source: sources/agent-as-service/20261221/course/9-Wk8 - Expanding Beyond/5-✅ Milestone- Public Commitment/index.txt
 source_type: text
 source_lines: 13
 status: skipped
-created: 2026-11-01
-updated: 2026-11-01
-skip_reason: "匯出只含標題的 milestone stub，無內容。"
+skip_reason: "里程碑頁只有標題與導覽連結，無教學內容。"
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-Wk8 milestone page stub. The export contains only the title "✅ Milestone: Public Commitment" and navigation — the milestone body was not captured in this backup.
+- Milestone page for Wk8: "Public Commitment".
+- Contains only the page title, breadcrumb, and a link back to the course index; no lesson body text.
 
 # L2 detail
 
-- `#L1-L13` — Title and page furniture only.
+- `#L1-L9` — Page title ("✅ Milestone: Public Commitment") and breadcrumb ("robonuggets / Agents-as-a-Service / Wk8 | Expanding Beyond / ...").
+- `#L10-L13` — Repeated page heading and the "Back to Course Index" link; no additional content.

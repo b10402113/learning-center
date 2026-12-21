@@ -1,26 +1,32 @@
 ---
-source: "sources/agent-as-service/20261101/6-Wk5 - Delivering Results/2-1️⃣ The Build Phase/2-1️⃣_The_Build_Phase.en.vtt"
+source: sources/agent-as-service/20261221/course/6-Wk5 - Delivering Results/2-1️⃣ The Build Phase/2-1️⃣_The_Build_Phase.en.txt
 source_type: text
-source_lines: 901
+source_lines: 151
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Jay teaches the first phase of the Build-Integrate-Tune (BIT) delivery framework: building the MVP. The goal is speed — get something working, demo it on a client call, and collect feedback before investing deeper.
-- Recommended workflow: feed the signed proposal PDF into an agentic platform (anti-gravity or Claude Code), let it break down requirements, suggest an approach, and start building; always build the one core functionality first (the "80% of intended impact" feature).
-- A worked example shows a lead-generation website-redesign pipeline (Texas salon/spa leads, Gemini 2.5 Pro redesigns, free Vercel deploys, automated cold-email with live link) built in anti-gravity.
-- Demos deliver three things: early feedback, client involvement (the "money's worth" psychology, illustrated by the $50 book anecdote), and clarity for clients who only know ChatGPT. Close with under-promising/over-delivering: under-commit (e.g. commit to 70 customers when you can get 100) to build reputation and leverage.
+- Module 1 of Week 5 covers the Build phase of the BIT framework (Build, Integrate, Tune): create a working MVP fast, demo it, and validate before going deep.
+- Speed matters because clients often do not know exactly what they want until they see something; involving them throughout beats delivering a 100% finished product they never shaped.
+- Use today's agentic platforms (e.g., Anti-Gravity, Claude Code): feed them the client proposal and let AI's up-to-date knowledge of tools break down requirements, suggest an approach, and start building.
+- Build core functionality first—the one thing that delivers ~80% of impact—and work backwards; avoid bells and whistles, scope creep, and over-engineering.
+- Concrete example: a Texas salon/spa lead pipeline in Anti-Gravity using Gemini 1.5 Pro to redesign sites, Vercel for free hosting, and an automated cold-email sequence with a live link.
+- Live demo (screen share + visual) achieves three things: early feedback, client involvement, and clarity; ask does it solve the problem, what is missing, what would make it more useful.
+- Document everything (notes, call recordings, Fathom/Fireflies) and practice simplicity—simple beats complex and is better appreciated by clients.
+- Under-promise and over-deliver: expectation management builds reputation, leverage, and relationships (e.g., commit to 70 customers, deliver 100; quote 2 weeks, deliver 1).
 
 # L2 detail
 
-- `#L1-L140` — Module intro and why speed matters: the BIT framework recap (Build, Integrate, Tune), the MVP definition ("not perfect, but working"), and the warning that finishing 100% without client involvement usually misses spec because clients themselves don't yet know what they want in the emerging AI-agent space.
-- `#L141-L276` — The recommended starting move: open an agentic platform (anti-gravity or Claude Code, the ones taught in the community's technical courses), feed it the proposal PDF, and have it walk through possible build approaches; AI models know the latest automation stacks, so let them break down requirements, suggest an approach, and start building. Core-first rule: ask "what's the one thing this needs to do?", build that first, work backwards — simplicity is your friend, and bells-and-whistles-first risks not fitting client requirements.
-- `#L277-L396` — Concrete example: a partner pipeline finding Texas salon/spa leads with unoptimized websites, using Gemini (called "Geminitary.1 Pro" in the transcript) to programmatically improve the sites, showing before/after. The pipeline was built in anti-gravity: crawl web for leads → Gemini redesigns the site → deploy to Vercel free → automated cold-email sequence with the live link, which feeds the partner (a website redesign firm) new leads. MVP focus = a clear graphic illustrating the process to the client, not extensions like broader geography, full websites, or real-domain deploys.
-- `#L397-L500` — Anti-feature discipline (don't extend beyond Texas, don't build whole sites, don't deploy to actual domains — Vercel's free program is the trick), then the demo method: share your screen, walk through what it does with a visual diagram of what the AI agent does, before any integration with the client's system.
-- `#L501-L632` — The three things a demo achieves. (1) Early feedback: better to learn something's wrong now than after full integration. (2) Client involvement: turnkey handovers make clients feel they didn't get their money's worth — illustrated with the publishing rule that one simple idea gets padded to 200–300 pages with anecdotes so people will pay $50 for the book. (3) Clarity: most clients aren't tech-savvy; the only AI they've seen is ChatGPT, so a demo clarifies intent. Includes the three demo questions: "Does this solve the problem we discussed?", "Is there anything missing?", "What would make this more useful?" — plus document everything (notes, recorded calls, Fathom or Fireflies for AI notes).
-- `#L633-L872` — Simplicity philosophy ("if you can't explain something simply, you don't understand it deeply"; simple solutions are better appreciated, foster the relationship, and win more projects from the client and their network) and the over-engineering warning for technical backgrounds: in the MVP phase it's better to ship and show, iterate later. Then expectation management: under-promise/over-deliver is a game of expectation — deliver a two-week commitment in one week and it builds reputation, leverage, and the relationship; anchoring (from the pricing module) matters; when choosing, always under-commit (commit to 70 customers if you can get 100, then deliver 100 — the over-delivery will be remembered).
-- `#L873-L901` — Module summary: create the MVP using agentic tools (the strongest leverage available now), show a demo, get feedback, document everything, keep it simple. Teaser for module two: the integrate phase, moving the solution from your staging environment into the client's systems.
+- `#L1-L13` — Welcome to Week 5 Module 1: Build is the first BIT phase; build the MVP quickly for a client demo and feedback.
+- `#L14-L24` — Why speed matters: validate with the client before investing deeply; continuous AI development means clients may not know their spec; involve them in the journey.
+- `#L25-L36` — Start with agentic platforms (Anti-Gravity, Claude Code); feed them the proposal PDF; AI's broad, current tool knowledge guides requirements, approach, and build.
+- `#L37-L44` — Core functionality first: ask what the one thing is, build it before bells and whistles, target ~80% of intended impact.
+- `#L45-L76` — Texas salon/spa pipeline example: scrape web leads, redesign sites with Gemini 1.5 Pro, deploy free on Vercel, send automated cold-email sequence with live link; avoid expanding geography, building full sites, or custom domains at MVP stage.
+- `#L77-L115` — Demo practice: share screen, walk through visuals of what it does; yields early feedback, client involvement (book/anecdote pricing analogy), and clarity (clients mainly know ChatGPT); ask three feedback questions; document with notes, recording, and Fathom/Fireflies.
+- `#L116-L136` — Simplicity and anti-over-engineering: if you can't explain it simply you don't understand it; simple solutions are better appreciated and foster referrals; iterate later.
+- `#L137-L148` — Under-promise, over-deliver: delivery is a game of expectation; beating a 2-week promise in 1 week builds reputation and leverage (anchoring from pricing); commit 70 and deliver 100.
+- `#L149-L151` — Summary of the Build phase and transition to Integrate: moving the staging solution into the client's systems.

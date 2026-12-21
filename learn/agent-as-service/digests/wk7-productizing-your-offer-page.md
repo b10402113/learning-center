@@ -1,24 +1,25 @@
 ---
-source: "sources/agent-as-service/20261101/8-Wk7 - Cold Leads/4-3️⃣ Productizing Your Offer/index.txt"
+source: sources/agent-as-service/20261221/course/8-Wk7 - Cold Leads/4-3️⃣ Productizing Your Offer/index.txt
 source_type: text
 source_lines: 80
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Course page for Wk7 module 3: the shift from custom work to productized packages that are easier to sell and scale.
-- What You'll Learn: custom work vs productized package, the leverage journey (services → content → products), and finding patterns in past work to turn into named packages.
-- Two verbatim agent prompts: a "Productize Your Offer" prompt that generates 2–3 named packages at different price points, and a "Packaging prompt for agentic platforms" that turns a workspace into a clean reusable template.
+- Lesson 3 of Week 7: "Productizing Your Offer"; Jay explains the shift from custom work to productized packages that are easier to sell and scale.
+- Covers the difference between custom work and productized packages, the leverage journey (services → content → products), and finding patterns in past work to name packages.
+- Includes a "Productize Your Offer Prompt" to turn repeated client work into 2–3 named packages with deliverables, audience, outcome, value-based price, and timeline.
+- Includes a second prompt for packaging an agent workspace into a reusable, credential-free template.
+- Defines a productized package.
 
 # L2 detail
 
-- `#L1-L9` — Page title and breadcrumb: robonuggets / Agents-as-a-Service / Wk7 | Cold Leads / 3️⃣ Productizing Your Offer.
-- `#L10-L15` — Module summary: Jay covers the shift from custom work to productized packages that are easier to sell and scale.
-- `#L16-L27` — "What You'll Learn" bullets: the difference between custom work and a productized package; the leverage journey (services, then content, then products); how to find patterns in past work and turn them into named packages.
-- `#L28-L53` — Resource: Productize Your Offer Prompt — "If you've done something multiple times, it's time to package it." The verbatim prompt: "I want to turn my custom client work into a productized package. Ask me numbered questions about what I've built for clients, what patterns I see repeating, and what results I typically deliver. Then help me create a named package with: Package name / What's included (specific deliverables) / Who it's for / The outcome they get / Suggested price (value-based) / Timeline to deliver. Give me 2-3 package options at different price points."
-- `#L54-L72` — Resource: Packaging prompt for agentic platforms, for turning a workspace into a reusable template — verbatim: "I want to package this workspace into a clean template I can reuse for future clients. Can you: Remove all API keys and credentials / Organize files into a clean structure / Write a README with setup instructions / Make it easy for me to clone and customize for the next client."
-- `#L73-L80` — Terms Used: Productized package — a defined solution at a set price that you can deliver repeatedly without scoping from scratch each time; "Back to Course Index" link.
+- `#L1-L15` — Title and breadcrumb; lesson framing: custom work → productized packages that are easier to sell and scale.
+- `#L17-L27` — "What You'll Learn": custom vs. productized work, the services → content → products leverage path, and extracting patterns from past work into named packages.
+- `#L29-L53` — "Productize Your Offer Prompt": agent asks about client builds, repeating patterns, and typical results, then creates package name, deliverables, who it's for, outcome, value-based price, delivery timeline, and 2–3 options at different price points; notes to package once something has been done multiple times.
+- `#L55-L71` — Agentic-platform packaging prompt: remove API keys/credentials, organize files, write a setup README, and make the workspace easy to clone and customize for the next client.
+- `#L73-L80` — "Terms Used": productized package as a defined solution at a set price deliverable repeatedly without rescoping; back-to-course link.

@@ -1,21 +1,27 @@
 ---
-source: "sources/agent-as-service/20261101/4-Wk3 - Finding Your First Client/4-3️⃣ Cold Outreach/index.txt"
+source: sources/agent-as-service/20261221/course/4-Wk3 - Finding Your First Client/4-3️⃣ Cold Outreach/index.txt
 source_type: text
 source_lines: 120
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Course-page text for lesson "3️⃣ Cold Outreach" (robonuggets / 🔶 Agents-as-a-Service / Wk3): Jay covers reaching strangers — harder than warm, but it scales beyond your network.
-- Learning outcomes: how to find leads, why cold email never goes out from your main Gmail, and how to lead with value via a free audit, mockup, or report.
-- Contains the agent prompt and template for a personalized cold message, the Cold Outreach Automation Kit description (Apollo for leads → Instantly for sequences), a six-tool list, and a three-term glossary (cold outreach, deliverability, email warmup).
+- Lesson page for "Cold Outreach": reaching out to strangers who have never heard of you — harder than warm, but it scales beyond your network.
+- Learning outcomes: find leads, never send cold email from your main Gmail, and lead with value via a free audit, mockup, or report.
+- Includes an agent prompt for a cold email under 5 sentences plus a 3–5-day follow-up, and a template offering to send findings from a quick audit.
+- Cold Outreach Automation Kit: two skill files for Apollo.io (lead prospecting/enrichment) and Instantly.ai (email sequences at scale); pipeline is Apollo (find + enrich) > Instantly (send sequences).
+- Tool list: Apollo.io (275M+ contacts, free tier), Hunter.io (email finder/verification), Instantly.ai (deliverability, automatic warmup), Smartlead.ai (unlimited mailboxes, high volume), Lemlist (visual personalization, multichannel), SEMrush (auto-generated SEO audit reports as free value).
+- Terms: cold outreach, deliverability (inbox vs spam), email warmup (fake conversations to build sender reputation before real outreach).
 
 # L2 detail
 
-- `#L1-L38` — Title, breadcrumb, and "What You'll Learn": how to find leads; why you should never send cold email from your main Gmail; how to lead with value by offering a free audit, mockup, or report; resource intro with the verbatim agent prompt for generating a cold email ("Ask me numbered questions about my target industry... write me a cold email (under 5 sentences) and a follow-up for 3-5 days later").
-- `#L39-L69` — Cold message template verbatim: "Hey [Name], I ran a quick [audit type] on [their company]. Found a few things that might help with [specific outcome]. Want me to send over what I found? Let me know as it might be useful!"; the Cold Outreach Automation Kit — two skill files for your AI agent (Claude Code etc.): Apollo.io Skill (lead prospecting & enrichment) and Instantly.ai Skill (cold email at scale); the pipeline: Apollo (find + enrich contacts) → Instantly (send sequences).
-- `#L70-L120` — Tools list: Apollo.io (275M+ contacts, free tier), Hunter.io (email finder/verification), Instantly.ai (best deliverability, automatic warmup), Smartlead.ai (unlimited mailboxes, high volume), Lemlist (visual personalization, multichannel), SEMrush (auto-generate SEO audit reports as free value); "Terms Used" glossary — cold outreach (reaching people who have no idea who you are), deliverability (emails landing in inbox vs spam), email warmup (a tool sends fake conversations to build sender reputation before real outreach); attachments: Apollo Skill Kit MD and Instantly Skill Kit MD.
+- `#L1-L19` — Page title, breadcrumbs, lesson summary (Jay covers cold outreach to strangers; harder than warm but scales beyond your network).
+- `#L20-L30` — "What You'll Learn": finding leads, avoiding main Gmail for cold email, and leading with value via a free audit, mockup, or report.
+- `#L31-L56` — Agent prompt and cold email template: quick audit of their company, findings that could help with a specific outcome, offer to send details.
+- `#L57-L70` — Cold Outreach Automation Kit description (two agent skill files for Apollo.io and Instantly.ai) and pipeline diagram.
+- `#L71-L100` — Tools list with one-line descriptions and URLs (Apollo, Hunter, Instantly, Smartlead, Lemlist, SEMrush).
+- `#L101-L120` — Terms Used definitions (cold outreach, deliverability, email warmup), attachments to Apollo and Instantly skill kits, and back-to-course-index link.

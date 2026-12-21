@@ -1,21 +1,29 @@
 ---
-source: "sources/agent-as-service/20261101/9-Wk8 - Expanding Beyond/4-3️⃣ What's Next/index.txt"
+source: sources/agent-as-service/20261221/course/9-Wk8 - Expanding Beyond/4-3️⃣ What's Next/index.txt
 source_type: text
 source_lines: 82
 status: absorbed
-absorbed_at: 2026-11-01
-created: 2026-11-01
-updated: 2026-11-01
+absorbed_at: 2026-12-21
+created: 2026-12-21
+updated: 2026-12-21
 ---
 
 # L1 overview
 
-- Course page for "3️⃣ What's Next" (robonuggets, Agents-as-a-Service, Wk8 | Expanding Beyond): Jay closes the course with the concept of leverage and the path beyond 10K MRR.
-- What You'll Learn: the three C's of leverage (Capital, Code, Content), the journey from services to content to productized offers, and why content is the most accessible lever and where to start.
-- Resources: Jay's six recommended books with one-line pitches and links, plus a verbatim-worthy "quick digest" prompt to send to your agent; Terms Used defines leverage, the Three C's, and marginal cost.
+- Lesson 3 page: "What's Next" — Jay closes the course with leverage and the path beyond 10K MRR.
+- Three C's of leverage: Capital (money), Code (software), Content (media).
+- Journey from services to content to productized offers.
+- Content is the most accessible lever and the recommended starting point for many.
+- Recommended books: The Almanack of Naval Ravikant, $100M Series (Alex Hormozi), 4,000 Weeks (Oliver Burkeman), Million Dollar Weekend (Noah Kagan), The Lean Startup (Eric Ries), Company of One (Paul Jarvis).
+- Includes a prompt to get a digest of a chosen book: key ideas, application to an AI practice, 3 things to do differently.
+- Defines leverage, the Three C's, and marginal cost (near zero for software and content, which is why they scale).
 
 # L2 detail
 
-- `#L1-L27` — Page header and course context: "3️⃣ What's Next" under robonuggets / 🔶 Agents-as-a-Service / Wk8 | Expanding Beyond; blurb: Jay closes the course with the concept of leverage and the path beyond 10K MRR; What You'll Learn bullets — the three C's of leverage: Capital, Code, and Content; the journey from services to content to productized offers; why content is the most accessible lever and where to start.
-- `#L28-L69` — Resource: Jay's recommended books, each with a one-line pitch and link — The Almanack of Naval Ravikant (navalmanack.com): leverage, wealth, and how to live, the framework for building without trading time for money; $100M Series by Alex Hormozi (acquisition.com): tactical playbooks for getting clients through every channel; 4,000 Weeks by Oliver Burkeman (oliverburkeman.com): time management grounded in reality, your life is ~4,000 weeks; Million Dollar Weekend by Noah Kagan (milliondollarweekend.com): validate a product idea and get first customers in a weekend; The Lean Startup by Eric Ries (theleanstartup.com): build, measure, learn, the standard for launching products fast; Company of One by Paul Jarvis: why staying small can be a competitive advantage, especially in the age of AI. Followed by the verbatim-worthy digest prompt: "Here are 7 books recommended for building an AI services business. Pick the one most relevant to where I am right now and give me a full digest: key ideas, how it applies to building an AI practice, and 3 things I should do differently after reading it. [PASTE THE LIST ABOVE]".
-- `#L70-L82` — Terms Used glossary: Leverage — building systems where your outputs exceed your inputs so one hour of work produces more than one hour of value; The Three C's — Capital (money), Code (software), and Content (media), Jay's framework for the three types of leverage available today; Marginal cost — the cost to serve one additional customer, essentially zero for software and content, which is why they scale; ends with "Back to Course Index".
+- `#L1-L9` — Page title and breadcrumb for Wk8 Lesson 3 "What's Next".
+- `#L10-L16` — Intro: closing lesson on leverage and the path beyond 10K MRR.
+- `#L17-L27` — What you'll learn: the three C's of leverage (Capital, Code, Content); journey services → content → productized offers; why content is the most accessible lever and where to start.
+- `#L28-L33` — Resources: recommended books; The Almanack of Naval Ravikant (leverage, wealth, living without trading time for money; navalmanack.com).
+- `#L34-L59` — Remaining books: $100M Series by Alex Hormozi (client acquisition playbooks; acquisition.com); 4,000 Weeks by Oliver Burkeman (reality-grounded time management; ~4,000 weeks in a life; oliverburkeman.com); Million Dollar Weekend by Noah Kagan (validate and get first customers in a weekend; milliondollarweekend.com); The Lean Startup by Eric Ries (build-measure-learn; theleanstartup.com); Company of One by Paul Jarvis (staying small as competitive advantage, especially in the AI age).
+- `#L60-L69` — Digest prompt: pick the most relevant of the 7 books, give key ideas, how it applies to an AI practice, and 3 things to do differently; paste the list.
+- `#L70-L82` — Terms: leverage (outputs exceed inputs; one hour produces more than one hour of value); the Three C's; marginal cost (cost to serve one more customer, near zero for software/content); course index link.
