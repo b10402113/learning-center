@@ -15,6 +15,7 @@ prerequisites:
   - learn/compute-architecture/nodes/advanced-memory-optimizations.md
 steps:
   - id: paging-and-tlb
+    title: "分頁式虛擬記憶體：頁表、TLB 位址轉換與記憶體保護機制"
     purpose: "能說明分頁式虛擬記憶體、頁表與 TLB 的位址轉換流程，以及頁面大小的取捨。"
     sources:
       - "[[sources/compute-architecture/20261221/course/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.5.part.txt#L1-L25]]"
@@ -25,6 +26,7 @@ steps:
       - "[[sources/compute-architecture/20261221/supplement/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.17.part.txt#L1943-L2002]]"
       - "[[sources/compute-architecture/20261221/supplement/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.17.part.txt#L2003-L2056]]"
   - id: protection-and-side-channels
+    title: "虛擬記憶體的保護機制、架構實例與快取側通道攻擊"
     purpose: "能說明虛擬記憶體的保護需求與 IA-32、AMD64 實例，並用 prime–probe 解釋側通道攻擊。"
     sources:
       - "[[sources/compute-architecture/20261221/course/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.5.part.txt#L26-L101]]"
@@ -38,6 +40,7 @@ steps:
       - "[[sources/compute-architecture/20261221/supplement/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.17.part.txt#L2278-L2367]]"
       - "[[sources/compute-architecture/20261221/supplement/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.17.part.txt#L2368-L2382]]"
   - id: cross-cutting-issues
+    title: "影響記憶體階層設計的五大跨領域架構議題"
     purpose: "能說明取指單元、微指令快取、推測執行、快取一致性與虛擬機器如何影響記憶體階層設計。"
     sources:
       - "[[sources/compute-architecture/20261221/course/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.5.part.txt#L170-L268]]"
@@ -75,8 +78,8 @@ updated: 2026-12-21
 
 ## Steps
 
-1. [paging-and-tlb](virtual-memory-and-cross-cutting/paging-and-tlb.md)
-2. [protection-and-side-channels](virtual-memory-and-cross-cutting/protection-and-side-channels.md)
-3. [cross-cutting-issues](virtual-memory-and-cross-cutting/cross-cutting-issues.md)
+1. [分頁式虛擬記憶體：頁表、TLB 位址轉換與記憶體保護機制](virtual-memory-and-cross-cutting/paging-and-tlb.md)
+2. [虛擬記憶體的保護機制、架構實例與快取側通道攻擊](virtual-memory-and-cross-cutting/protection-and-side-channels.md)
+3. [影響記憶體階層設計的五大跨領域架構議題](virtual-memory-and-cross-cutting/cross-cutting-issues.md)
 4. [arm-and-intel-cases](virtual-memory-and-cross-cutting/arm-and-intel-cases.md)
 5. [pitfalls-and-looking-ahead](virtual-memory-and-cross-cutting/pitfalls-and-looking-ahead.md)
