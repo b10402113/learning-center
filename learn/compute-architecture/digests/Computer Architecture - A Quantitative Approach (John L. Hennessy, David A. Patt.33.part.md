@@ -1,0 +1,32 @@
+---
+source: sources/compute-architecture/20261221/supplement/Computer Architecture - A Quantitative Approach (John L. Hennessy, David A. Patt.33.part.txt
+source_type: text
+source_lines: 1931
+part: 33
+status: skipped
+skip_reason: "書目參考文獻，無教學內容"
+created: 2026-12-21
+updated: 2026-12-21
+---
+
+# L1 overview
+
+- Book-level References and Index (R-1 through R-36, plus the start of the Index) — The consolidated bibliography of the whole textbook, followed by the opening of the book-level index. The reference list is alphabetical by first author, running from Abadi et al. (TensorFlow, 2016) through Yeh and Patt (two-level branch prediction, 1993), and brings together foundational and modern works on instruction sets, pipelining, memory hierarchies, coherence, interconnection networks, storage/RAID, warehouse-scale computing, and domain-specific accelerators: Amdahl's law and System/360, Tomasulo's algorithm and the CDC 6600, the RISC debate, cache and branch-prediction classics, directories/DASH/FLASH/COMA, RAIDs, datacenter and cloud papers, and deep-learning hardware. After the final Y reference (line 1824) the index begins with note text and A entries (A53 pipeline through ACPI), ending mid-section because the part cuts off.
+
+# L2 detail
+
+- `#L1-L112` — References heading and alphabetical A entries (Abadi/TensorFlow through Azizi): includes Amdahl's law [1967], Amdahl/Blaauw/Brooks on System/360, Anderson on the IBM 360 Model 91, the RAID paper, Apache Hadoop, Armbrust et al. on cloud computing, and Asanovic's vector and neural-network work.
+- `#L113-L296` — B entries (Babbay through Burks): covers inclusion property, IBM RISC processor design, Barroso/Hölzle warehouse-scale computing, Bell on PDP-11 and computer structures, Benes networks, EVENODD and MDS array codes for RAID, and Burks/Goldstine/von Neumann's 1946 EDVAC report.
+- `#L297-L425` — C entries (Calder through Cvetanovic): branch prediction via machine learning, cache coherence and lockup-free caches, Bigtable, the RAID survey by Chen/Gibson/Katz/Patterson, VLIW and trace scheduling, Culler/Singh/Gupta's parallel architecture textbook, and Cray/processor performance studies.
+- `#L426-L523` — D entries (Dally through Dunigan): Dally on interconnection networks, routing, and virtual channels; Dean/Barroso tail-at-scale and MapReduce; Dynamo; Duato's deadlock-free adaptive routing theory; and Dongarra's LINPACK and high-performance computing surveys.
+- `#L524-L614` — E–F entries (Eden through Furber): YAGS branch prediction, VAX-11/780 performance characterization, dark silicon and power limits, Fisher's trace scheduling and VLIW/ELI-512, Flynn's classification, and Foster/Riseman code percolation.
+- `#L615-L714` — G entries (Gagliardi through Gunther): memory consistency and event ordering, Google File System, redundant disk arrays, Goldberg's floating-point survey, transaction processing and benchmark handbooks, and deadlock prevention in packet-switched networks.
+- `#L715-L826` — H entries (Hagersten through Hwu): cache-only memory architectures (DDM), Hennessy's VLSI RISC/MIPS work, Hill's cache studies, Connection Machine, CDC STAR-100, media workload variability, Hwang's computer arithmetic, and Hwu's superblock VLIW/superscalar compilation.
+- `#L827-L889` — I–J entries (Iandola through Jouppi et al. 2017): deep-CNN hardware design, IBM RISC System/6000/PowerPC/Blue Gene, IEEE 754 floating-point standards, neural-network hardware surveys, Jain's performance-analysis text, perceptron branch prediction, Jouppi's victim cache and prefetch buffers, available ILP, and the Google TPU matrix-processing-unit paper.
+- `#L890-L983` — K entries (Kaeli through Kuskin): numerical software and floating point, MIPS/PA-RISC architecture manuals, warehouse-scale profiling, disk system architectures, look-ahead processors, Alpha 21264, one-level storage, AlexNet, lockup-free caches, FORTRAN parallelism measurements, VLSI processor arrays, and the Stanford FLASH multiprocessor.
+- `#L984-L1099` — L entries (Lam through Luszczek): software pipelining, limits of control-flow parallelism, blocked algorithms, Lamport's sequential consistency with 1979 paper, SGI Origin ccNUMA, GPU-vs-CPU throughput debate, agile RISC-V design, fat trees, Stanford DASH, value prediction, simultaneous multithreading, and DRAM caches.
+- `#L1100-L1261` — M–O entries (Maberly through Ovtcharov 2015b): predication support for ILP, STREAM and HPC Challenge benchmarks, combining branch predictors, Menabrea on Babbage's analytical engine, Ethernet, Micron power models, MIPS16, Moore's law [1965], memory-dependence prediction, compiler prefetching, fault tolerance, VLIW parallelism limits, Nvidia Tesla, Emotion Engine, agile ASIC cost, and specialized CNN hardware.
+- `#L1262-L1422` — P–R entries (Pabst through Rymarczyk): compiler optimizations for supercomputers, stream buffers, the RISC papers by Patterson/Ditzel and Patterson [1985], RAID, agile hardware design, reconfigurable datacenter fabric, convolution engine, DRAM cache latency, the 801 minicomputer, modulo scheduling and ILP, mobile cores for search, Tempest/Typhoon shared memory, and pipelined coding guidelines.
+- `#L1423-L1615` — S entries (Saavedra-Barrera through Szegedy): narrow-spectrum benchmarking, end-to-end arguments, TAGE branch prediction, accelerator research infrastructure, AlphaGo, Jupiter datacenter network, Cray-1/Alpha manuals, Smith's branch-prediction/cache/decoupled-access-execute/precise-interrupt work, Sohi's instruction issue logic, SPEC benchmarks, NUMA/COMA comparisons, Beowulf clusters, Cm* multiprocessor, and GoogLeNet.
+- `#L1616-L1824` — T–Y entries (Takagi through Yeh/Patt 1993b): VLSI multiplication/division, storage error studies, Tanenbaum, SRT dividers, Alto, CDC 6600, Tomasulo's algorithm, simultaneous multithreading, SOAR, data-center scale-out networking, active messages, Raw machines, ILP limits, Wilkes's cache and capability work, the Roofline model, the memory wall, C.mmp/Hydra, and two-level adaptive branch prediction; the reference list ends here (R-36 header at line 1825).
+- `#L1825-L1931` — Start of the book-level Index (joined to the R-36 header on line 1825): index note on figure/table page markers and alphabetical A entries, from "A53 pipeline" and "Absolute addressing mode" through "Advanced Configuration Power Interface (ACPI)", with page references carrying chapter/appendix prefixes (e.g., A36, B52, F106, J38); the part ends mid-index at line 1931.
